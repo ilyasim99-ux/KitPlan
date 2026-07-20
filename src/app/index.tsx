@@ -1,35 +1,18 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { useAuth } from '../contexts/AuthContext';
 import LoginScreen from '../screens/LoginScreen';
 
 export default function Index() {
-  const [currentUser, setCurrentUser] = useState<any>(undefined);
-  const [loading, setLoading] = useState(true);
+  const { user, login, loading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    AsyncStorage.getItem('currentUser').then(data => {
-      if (data) {
-        setCurrentUser(JSON.parse(data));
-      } else {
-        setCurrentUser(null);
-      }
-      setLoading(false);
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!loading && currentUser) {
+    if (!loading && user) {
       router.replace('/(tabs)/planning');
     }
-  }, [loading, currentUser]);
-
-  const handleLogin = async (user: any) => {
-    await AsyncStorage.setItem('currentUser', JSON.stringify(user));
-    setCurrentUser(user);
-  };
+  }, [loading, user]);
 
   if (loading) {
     return (
@@ -39,11 +22,10 @@ export default function Index() {
     );
   }
 
-  if (!currentUser) {
-    return <LoginScreen onLogin={handleLogin} />;
+  if (!user) {
+    return <LoginScreen onLogin={login} />;
   }
 
-  // Показываем пустой экран на долю секунды перед редиректом
   return (
     <View style={{ flex: 1, backgroundColor: '#F5F6FA' }} />
   );
