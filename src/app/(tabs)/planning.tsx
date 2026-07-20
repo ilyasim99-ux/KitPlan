@@ -25,15 +25,12 @@ export default function PlanningScreen() {
 
   useEffect(() => {
     eventsStore.load().then(setEvents);
-    const unsubscribe = eventsStore.subscribe(setEvents);
-    return unsubscribe;
+    return eventsStore.subscribe(setEvents);
   }, []);
 
   const filteredEvents = useMemo(() => {
     let result = events;
-    if (!isAdmin && !showAll) {
-      result = result.filter(e => e.unionId === user?.id);
-    }
+    if (!isAdmin && !showAll) result = result.filter(e => e.unionId === user?.id);
     return result;
   }, [events, showAll, user, isAdmin]);
 
@@ -44,15 +41,8 @@ export default function PlanningScreen() {
     setSelectedEvents(filteredEvents.filter(e => e.startDate === day.dateString));
   };
 
-  const handleAddEvent = () => {
-    setEditingEvent(null);
-    setShowForm(true);
-  };
-
-  const handleEditEvent = (event: Event) => {
-    setEditingEvent(event);
-    setShowForm(true);
-  };
+  const handleAddEvent = () => { setEditingEvent(null); setShowForm(true); };
+  const handleEditEvent = (event: Event) => { setEditingEvent(event); setShowForm(true); };
 
   const handleSaveEvent = (eventData: any) => {
     const typeLabels: Record<string, string> = {
@@ -61,87 +51,71 @@ export default function PlanningScreen() {
     };
 
     if (eventData.id) {
-      // Редактирование
       const parentEvent = eventData.parentEventId ? events.find(e => e.id === eventData.parentEventId) : null;
-
       eventsStore.update(eventData.id, {
-        title: typeLabels[eventData.type] || eventData.type,
-        type: eventData.type,
-        customDescription: eventData.customDescription,
-        startDate: eventData.startDate,
-        endDate: eventData.endDate,
-        level: eventData.level,
-        format: eventData.format,
-        timeOfDay: eventData.timeOfDay,
-        location: eventData.location,
-        expectedParticipants: eventData.expectedParticipants,
-        audience: eventData.audience,
-        parentEventId: eventData.parentEventId,
-        parentEventTitle: eventData.parentEventTitle,
+        title: typeLabels[eventData.type] || eventData.type, type: eventData.type,
+        customDescription: eventData.customDescription, startDate: eventData.startDate,
+        endDate: eventData.endDate, level: eventData.level, format: eventData.format,
+        timeOfDay: eventData.timeOfDay, location: eventData.location,
+        expectedParticipants: eventData.expectedParticipants, audience: eventData.audience,
+        parentEventId: eventData.parentEventId, parentEventTitle: eventData.parentEventTitle,
         unionColor: parentEvent ? parentEvent.unionColor : eventData.unionColor,
-        budgetPlanned: eventData.budgetPlanned,
-        budgetSpent: eventData.budgetSpent,
+        budgetPlanned: eventData.budgetPlanned, budgetSpent: eventData.budgetSpent,
       });
     } else {
-      // Создание
       const parentEvent = eventData.parentEventId ? events.find(e => e.id === eventData.parentEventId) : null;
-
       eventsStore.add({
         id: Date.now().toString(),
         unionId: eventData.unionId || user?.id || '',
         unionName: eventData.unionName || user?.name || '',
         unionColor: parentEvent ? parentEvent.unionColor : (eventData.unionColor || user?.color || '#000'),
-        title: typeLabels[eventData.type] || eventData.type,
-        type: eventData.type,
-        customDescription: eventData.customDescription,
-        startDate: eventData.startDate,
-        endDate: eventData.endDate,
-        level: eventData.level,
-        format: eventData.format,
-        timeOfDay: eventData.timeOfDay,
-        location: eventData.location,
-        expectedParticipants: eventData.expectedParticipants,
-        audience: eventData.audience,
-        status: 'planned',
-        parentEventId: eventData.parentEventId,
+        title: typeLabels[eventData.type] || eventData.type, type: eventData.type,
+        customDescription: eventData.customDescription, startDate: eventData.startDate,
+        endDate: eventData.endDate, level: eventData.level, format: eventData.format,
+        timeOfDay: eventData.timeOfDay, location: eventData.location,
+        expectedParticipants: eventData.expectedParticipants, audience: eventData.audience,
+        status: 'planned', parentEventId: eventData.parentEventId,
         parentEventTitle: eventData.parentEventTitle,
-        budgetPlanned: eventData.budgetPlanned,
-        budgetSpent: eventData.budgetSpent,
+        budgetPlanned: eventData.budgetPlanned, budgetSpent: eventData.budgetSpent,
       });
     }
-    setShowForm(false);
-    setEditingEvent(null);
+    setShowForm(false); setEditingEvent(null);
+  };
+
+  const handleCopyEvent = (event: Event, dates: string[]) => {
+    dates.forEach(date => {
+      eventsStore.add({
+        ...event,
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+        startDate: date,
+        endDate: date,
+        status: 'planned',
+        actualParticipants: undefined,
+        confirmedAt: undefined,
+        budgetSpent: undefined,
+      });
+    });
+    setShowForm(false); setEditingEvent(null);
   };
 
   const handleDeleteEvent = (eventId: string) => {
     eventsStore.remove(eventId);
-    setShowForm(false);
-    setEditingEvent(null);
+    setShowForm(false); setEditingEvent(null);
   };
 
   return (
     <View style={styles.container}>
       {isAdmin ? (
-        <View style={styles.adminBanner}>
-          <Text style={styles.adminBannerText}>👑 Режим администратора — видны все мероприятия</Text>
-        </View>
+        <View style={styles.adminBanner}><Text style={styles.adminBannerText}>👑 Режим администратора — видны все мероприятия</Text></View>
       ) : (
         <View style={styles.filters}>
-          <View style={styles.filterRow}>
-            <Text style={styles.filterText}>Мои мероприятия</Text>
-            <Switch value={showOwn} onValueChange={(v) => { setShowOwn(v); if (v) setShowAll(false); }} trackColor={{ false: '#DDD', true: '#4A90D9' }} />
-          </View>
-          <View style={styles.filterRow}>
-            <Text style={styles.filterText}>Все мероприятия КиТа</Text>
-            <Switch value={showAll} onValueChange={(v) => { setShowAll(v); if (v) setShowOwn(true); }} trackColor={{ false: '#DDD', true: '#4A90D9' }} />
-          </View>
+          <View style={styles.filterRow}><Text style={styles.filterText}>Мои мероприятия</Text><Switch value={showOwn} onValueChange={(v) => { setShowOwn(v); if (v) setShowAll(false); }} trackColor={{ false: '#DDD', true: '#4A90D9' }} /></View>
+          <View style={styles.filterRow}><Text style={styles.filterText}>Все мероприятия КиТа</Text><Switch value={showAll} onValueChange={(v) => { setShowAll(v); if (v) setShowOwn(true); }} trackColor={{ false: '#DDD', true: '#4A90D9' }} /></View>
         </View>
       )}
 
       <Calendar
-        current={new Date().toISOString().split('T')[0]}
-        minDate={'2020-01-01'}
-        maxDate={`${new Date().getFullYear() + 2}-12-31`}
+        current={new Date().toISOString().split('T')[0]} minDate={'2020-01-01'} maxDate={`${new Date().getFullYear() + 2}-12-31`}
         onDayPress={handleDayPress}
         markedDates={{ ...markedDates, [selectedDate]: { ...(markedDates[selectedDate] || {}), selected: true, selectedColor: '#4A90D9' } }}
         markingType="multi-dot"
@@ -153,13 +127,8 @@ export default function PlanningScreen() {
           <Text style={styles.eventsTitle}>Мероприятия {selectedDate ? formatDate(selectedDate) : ''}:</Text>
           {selectedEvents.map(event => (
             <TouchableOpacity key={event.id} style={[styles.eventCard, { borderLeftColor: event.unionColor }]} onPress={() => handleEditEvent(event)}>
-              <View style={styles.eventHeader}>
-                <Text style={styles.eventTitle}>{event.title}</Text>
-                <Text style={styles.editHint}>✎</Text>
-              </View>
-              {event.parentEventTitle && (
-                <Text style={styles.eventParent}>В рамках: {event.parentEventTitle}</Text>
-              )}
+              <View style={styles.eventHeader}><Text style={styles.eventTitle}>{event.title}</Text><Text style={styles.editHint}>✎</Text></View>
+              {event.parentEventTitle && <Text style={styles.eventParent}>В рамках: {event.parentEventTitle}</Text>}
               <Text style={styles.eventDetail}>{event.timeOfDay || 'Время не указано'} | {event.location}</Text>
               <Text style={styles.eventDetail}>Участников: {event.expectedParticipants}</Text>
               <Text style={styles.eventDetail}>Уровень: {event.level} | {event.format}</Text>
@@ -168,15 +137,14 @@ export default function PlanningScreen() {
         </View>
       )}
 
-      <TouchableOpacity style={styles.addButton} onPress={handleAddEvent}>
-        <Text style={styles.addButtonText}>+ Добавить мероприятие</Text>
-      </TouchableOpacity>
+      <TouchableOpacity style={styles.addButton} onPress={handleAddEvent}><Text style={styles.addButtonText}>+ Добавить мероприятие</Text></TouchableOpacity>
 
       <EventForm
         visible={showForm}
         onClose={() => { setShowForm(false); setEditingEvent(null); }}
         onSave={handleSaveEvent}
         onDelete={handleDeleteEvent}
+        onCopy={handleCopyEvent}
         initialDate={selectedDate}
         editEvent={editingEvent}
         existingEvents={events.filter(e => e.unionId === user?.id)}

@@ -6,6 +6,7 @@ import {
   Text, TextInput, TouchableOpacity,
   View,
 } from 'react-native';
+import { Calendar } from 'react-native-calendars';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { Event } from '../services/eventsService';
 
@@ -14,6 +15,7 @@ interface EventFormProps {
   onClose: () => void;
   onSave: (event: any) => void;
   onDelete?: (eventId: string) => void;
+  onCopy?: (event: Event, dates: string[]) => void;
   initialDate?: string;
   editEvent?: Event | null;
   existingEvents: Event[];
@@ -70,7 +72,7 @@ function getTypeLabel(type: string): string {
 }
 
 export default function EventForm({
-  visible, onClose, onSave, onDelete,
+  visible, onClose, onSave, onDelete, onCopy,
   initialDate, editEvent, existingEvents,
   currentUserId, isAdmin, allEvents,
 }: EventFormProps) {
@@ -93,6 +95,8 @@ export default function EventForm({
   const [showParentPicker, setShowParentPicker] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [showUnionPicker, setShowUnionPicker] = useState(false);
+  const [showCopyCalendar, setShowCopyCalendar] = useState(false);
+  const [copyDates, setCopyDates] = useState<Record<string, any>>({});
 
   const [isStartDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [isEndDatePickerVisible, setEndDatePickerVisible] = useState(false);
@@ -102,16 +106,14 @@ export default function EventForm({
   const isEditing = !!editEvent;
   const isReadOnly = isEditing && !isAdmin && editEvent?.unionId !== currentUserId;
   const canDelete = isEditing && (isAdmin || editEvent?.unionId === currentUserId);
+  const canCopy = isEditing && (isAdmin || editEvent?.unionId === currentUserId);
 
-  // Мероприятие уже проведено?
   const isCompleted = editEvent?.status === 'confirmed' || editEvent?.status === 'completed' || editEvent?.status === 'cancelled';
 
   const effectiveUnionId = isAdmin ? (selectedUnionId || (editEvent?.unionId || currentUserId)) : currentUserId;
 
   const availableParents = (allEvents || []).filter(e =>
-    e.unionId === effectiveUnionId &&
-    e.id !== editEvent?.id &&
-    !e.parentEventId
+    e.unionId === effectiveUnionId && e.id !== editEvent?.id && !e.parentEventId
   );
 
   const selectedParent = availableParents.find(e => e.id === parentEventId);
@@ -144,10 +146,8 @@ export default function EventForm({
       setParticipants(''); setAudience('');
       setStartDate(initialDate ? formatDate(initialDate) : '');
       setEndDate(initialDate ? formatDate(initialDate) : '');
-      setParentEventId('');
-      setSelectedUnionId('');
-      setBudgetPlanned('0');
-      setBudgetSpent('');
+      setParentEventId(''); setSelectedUnionId('');
+      setBudgetPlanned('0'); setBudgetSpent('');
     }
   }, [editEvent, initialDate]);
 
@@ -210,6 +210,20 @@ export default function EventForm({
     });
   };
 
+  const handleCopyToDates = () => {
+    const selectedDates = Object.keys(copyDates).filter(d => copyDates[d].selected);
+    if (selectedDates.length === 0) {
+      Alert.alert('Выберите даты', 'Выберите хотя бы одну дату для копирования');
+      return;
+    }
+    if (editEvent && onCopy) {
+      onCopy(editEvent, selectedDates);
+      setShowCopyCalendar(false);
+      setCopyDates({});
+      onClose();
+    }
+  };
+
   const handleDelete = () => {
     Alert.alert('Удалить', 'Вы уверены?', [
       { text: 'Отмена', style: 'cancel' },
@@ -236,7 +250,6 @@ export default function EventForm({
     setTimeToPickerVisible(false);
   };
 
-  // === ПРОСМОТР ===
   if (isReadOnly && editEvent) {
     return (
       <Modal visible={visible} animationType="slide" transparent>
@@ -262,7 +275,6 @@ export default function EventForm({
     );
   }
 
-  // === РЕДАКТИРОВАНИЕ / СОЗДАНИЕ ===
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View style={styles.overlay}><View style={styles.container}>
@@ -284,7 +296,7 @@ export default function EventForm({
 
           <Text style={styles.label}>В рамках мероприятия</Text>
           <TouchableOpacity style={styles.dateButton} onPress={() => setShowParentPicker(true)}>
-            <Text style={[styles.dateButtonText, !parentEventId && { color: '#999' }]}>{selectedParent ? selectedParent.title : 'Не выбрано (необязательно)'}</Text>
+            <Text style={[styles.dateButtonText, !parentEventId && { color: '#999' }]}>{selectedParent ? selectedParent.title : 'Не выбрано'}</Text>
           </TouchableOpacity>
           {parentEventId && <TouchableOpacity style={{ marginTop: 4 }} onPress={() => setParentEventId('')}><Text style={{ color: '#E74C3C', fontSize: 12 }}>✕ Сбросить</Text></TouchableOpacity>}
 
@@ -326,13 +338,10 @@ export default function EventForm({
           <Text style={styles.label}>Ожидаемое количество участников *</Text>
           <TextInput style={styles.input} placeholder="Число" placeholderTextColor="#999" keyboardType="numeric" value={participants} onChangeText={setParticipants} />
 
-          {/* Бюджет — только админ */}
           {isAdmin && (
             <>
               <Text style={styles.label}>Бюджет плановый (₽)</Text>
               <TextInput style={styles.input} placeholder="0" placeholderTextColor="#999" keyboardType="numeric" value={budgetPlanned} onChangeText={setBudgetPlanned} />
-
-              {/* Фактический бюджет — только после проведения */}
               {isCompleted && (
                 <>
                   <Text style={styles.label}>Бюджет фактический (₽)</Text>
@@ -350,28 +359,35 @@ export default function EventForm({
           ))}</View>
 
           <TouchableOpacity style={styles.saveButton} onPress={handleSave}><Text style={styles.saveButtonText}>{isEditing ? 'Сохранить' : 'Сохранить мероприятие'}</Text></TouchableOpacity>
-          {canDelete && <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}><Text style={styles.deleteButtonText}>🗑 Удалить</Text></TouchableOpacity>}
+
+          {canCopy && (
+            <TouchableOpacity style={styles.copyButton} onPress={() => setShowCopyCalendar(true)}>
+              <Text style={styles.copyButtonText}>📋 Копировать на другие дни</Text>
+            </TouchableOpacity>
+          )}
+
+          {canDelete && (
+            <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
+              <Text style={styles.deleteButtonText}>🗑 Удалить</Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
 
         <Modal visible={showUnionPicker} transparent animationType="fade">
           <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowUnionPicker(false)}>
-            <View style={styles.pickerSheet}>
-              <Text style={styles.pickerTitle}>Выберите объединение</Text>
-              <ScrollView style={{ maxHeight: 300 }}>
-                {ALL_UNIONS.map(u => (
-                  <TouchableOpacity key={u.id} style={[styles.pickerItem, selectedUnionId === u.id && styles.pickerItemActive]} onPress={() => { setSelectedUnionId(u.id); setShowUnionPicker(false); }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={[styles.colorDot, { backgroundColor: u.color }]} /><Text style={styles.pickerItemText}>{u.name}</Text></View>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+            <View style={styles.pickerSheet}><Text style={styles.pickerTitle}>Выберите объединение</Text>
+              <ScrollView style={{ maxHeight: 300 }}>{ALL_UNIONS.map(u => (
+                <TouchableOpacity key={u.id} style={[styles.pickerItem, selectedUnionId === u.id && styles.pickerItemActive]} onPress={() => { setSelectedUnionId(u.id); setShowUnionPicker(false); }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={[styles.colorDot, { backgroundColor: u.color }]} /><Text style={styles.pickerItemText}>{u.name}</Text></View>
+                </TouchableOpacity>
+              ))}</ScrollView>
             </View>
           </TouchableOpacity>
         </Modal>
 
         <Modal visible={showParentPicker} transparent animationType="fade">
           <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowParentPicker(false)}>
-            <View style={styles.pickerSheet}>
-              <Text style={styles.pickerTitle}>Выберите мероприятие</Text>
+            <View style={styles.pickerSheet}><Text style={styles.pickerTitle}>Выберите мероприятие</Text>
               <ScrollView style={{ maxHeight: 300 }}>
                 <TouchableOpacity style={[styles.pickerItem, !parentEventId && styles.pickerItemActive]} onPress={() => { setParentEventId(''); setShowParentPicker(false); }}><Text style={styles.pickerItemText}>Без родительского</Text></TouchableOpacity>
                 {availableParents.map(e => (
@@ -386,17 +402,48 @@ export default function EventForm({
 
         <Modal visible={showLocationPicker} transparent animationType="fade">
           <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowLocationPicker(false)}>
-            <View style={styles.pickerSheet}>
-              <Text style={styles.pickerTitle}>Выберите место</Text>
-              <ScrollView style={{ maxHeight: 400 }}>
-                {LOCATIONS.map(loc => (
-                  <TouchableOpacity key={loc} style={[styles.pickerItem, location === loc && styles.pickerItemActive]} onPress={() => { setLocation(loc); if (loc !== 'Другое') setCustomLocation(''); setShowLocationPicker(false); }}>
-                    <Text style={styles.pickerItemText}>{loc}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+            <View style={styles.pickerSheet}><Text style={styles.pickerTitle}>Выберите место</Text>
+              <ScrollView style={{ maxHeight: 400 }}>{LOCATIONS.map(loc => (
+                <TouchableOpacity key={loc} style={[styles.pickerItem, location === loc && styles.pickerItemActive]} onPress={() => { setLocation(loc); if (loc !== 'Другое') setCustomLocation(''); setShowLocationPicker(false); }}>
+                  <Text style={styles.pickerItemText}>{loc}</Text>
+                </TouchableOpacity>
+              ))}</ScrollView>
             </View>
           </TouchableOpacity>
+        </Modal>
+
+        <Modal visible={showCopyCalendar} transparent animationType="slide">
+          <View style={styles.overlay}>
+            <View style={styles.copyCalendarSheet}>
+              <Text style={styles.copyCalendarTitle}>Выберите даты для копирования</Text>
+              <Calendar
+                current={new Date().toISOString().split('T')[0]}
+                minDate={'2026-01-01'}
+                maxDate={`${new Date().getFullYear() + 2}-12-31`}
+                onDayPress={(day: any) => {
+                  const date = day.dateString;
+                  setCopyDates(prev => ({
+                    ...prev,
+                    [date]: {
+                      selected: !prev[date]?.selected,
+                      selectedColor: '#27AE60',
+                    },
+                  }));
+                }}
+                markedDates={copyDates}
+                theme={{ todayTextColor: '#4A90D9', arrowColor: '#4A90D9' }}
+              />
+              <Text style={styles.copyHint}>
+                Выбрано дней: {Object.keys(copyDates).filter(d => copyDates[d].selected).length}
+              </Text>
+              <TouchableOpacity style={styles.saveButton} onPress={handleCopyToDates}>
+                <Text style={styles.saveButtonText}>📋 Создать копии</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { setShowCopyCalendar(false); setCopyDates({}); }}>
+                <Text style={styles.cancelCopyText}>Отмена</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </Modal>
 
         <DateTimePickerModal isVisible={isStartDatePickerVisible} mode="date" onConfirm={handleStartDateConfirm} onCancel={() => setStartDatePickerVisible(false)} locale="ru" />
@@ -429,6 +476,8 @@ const styles = StyleSheet.create({
   chipTextActive: { color: 'white', fontWeight: '600' },
   saveButton: { backgroundColor: '#4A90D9', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 24 },
   saveButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
+  copyButton: { backgroundColor: '#3498DB', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  copyButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
   deleteButton: { backgroundColor: '#FFF', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 12, marginBottom: 20, borderWidth: 1, borderColor: '#E74C3C' },
   deleteButtonText: { color: '#E74C3C', fontSize: 16 },
   readOnlyRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
@@ -442,4 +491,8 @@ const styles = StyleSheet.create({
   pickerItemActive: { backgroundColor: '#EBF3FC' },
   pickerItemText: { fontSize: 15, color: '#333' },
   pickerItemDate: { fontSize: 12, color: '#7F8C8D', marginTop: 2 },
+  copyCalendarSheet: { backgroundColor: 'white', borderRadius: 16, padding: 16, marginHorizontal: 20, maxHeight: '80%' },
+  copyCalendarTitle: { fontSize: 16, fontWeight: 'bold', color: '#2C3E50', textAlign: 'center', marginBottom: 12 },
+  copyHint: { textAlign: 'center', fontSize: 14, color: '#555', marginTop: 8 },
+  cancelCopyText: { textAlign: 'center', color: '#E74C3C', fontSize: 16, marginTop: 12, padding: 8 },
 });
