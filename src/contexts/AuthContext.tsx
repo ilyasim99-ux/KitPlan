@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { api } from '../services/api';
 
 interface User {
   id: string;
@@ -11,7 +12,7 @@ interface User {
 
 interface AuthContextType {
   user: User | null;
-  login: (user: User) => Promise<void>;
+  login: (name: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   loading: boolean;
 }
@@ -28,18 +29,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    AsyncStorage.getItem('currentUser').then(data => {
-      if (data) setUser(JSON.parse(data));
-      setLoading(false);
-    });
+    checkSavedUser();
   }, []);
 
-  const login = async (newUser: User) => {
-    await AsyncStorage.setItem('currentUser', JSON.stringify(newUser));
-    setUser(newUser);
+  const checkSavedUser = async () => {
+    try {
+      const savedUser = await AsyncStorage.getItem('currentUser');
+      if (savedUser) {
+        setUser(JSON.parse(savedUser));
+      }
+    } catch (e) {
+      console.log('Ошибка загрузки:', e);
+    }
+    setLoading(false);
+  };
+
+  const login = async (name: string, password: string) => {
+    const result = await api.login(name, password);
+    await api.setToken(result.token);
+    const userData = result.user;
+    await AsyncStorage.setItem('currentUser', JSON.stringify(userData));
+    setUser(userData);
   };
 
   const logout = async () => {
+    await api.clearToken();
     await AsyncStorage.removeItem('currentUser');
     setUser(null);
   };
