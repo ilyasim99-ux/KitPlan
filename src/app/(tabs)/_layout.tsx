@@ -1,14 +1,21 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { Alert, Text, View } from 'react-native';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function TabsLayout() {
   const { user, logout } = useAuth();
+  const router = useRouter();
 
   const handleLogout = () => {
     Alert.alert('Выход', 'Вы уверены, что хотите выйти?', [
       { text: 'Отмена', style: 'cancel' },
-      { text: 'Выйти', onPress: logout },
+      { 
+        text: 'Выйти', 
+        onPress: async () => {
+          await logout();
+          router.replace('/');
+        } 
+      },
     ]);
   };
 
@@ -21,12 +28,12 @@ export default function TabsLayout() {
         headerStyle: { backgroundColor: '#F5F6FA' },
         headerTitle: () => (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ 
-              width: 10, height: 10, borderRadius: 5, 
-              backgroundColor: user?.color || '#4A90D9', marginRight: 8 
+            <View style={{
+              width: 10, height: 10, borderRadius: 5,
+              backgroundColor: user?.color || '#4A90D9', marginRight: 8
             }} />
             <Text style={{ fontWeight: 'bold', fontSize: 16, color: '#2C3E50' }}>
-              {user?.name || 'Загрузка...'}
+              {user?.name || 'Объединение'}
             </Text>
           </View>
         ),
@@ -36,16 +43,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="results" options={{ title: 'Результаты', tabBarIcon: () => <Text>✅</Text> }} />
       <Tabs.Screen
         name="logout"
-        options={{
-          title: 'Выход',
-          tabBarIcon: () => <Text>🚪</Text>,
-        }}
-        listeners={{
-          tabPress: (e) => {
-            e.preventDefault();
-            handleLogout();
-          },
-        }}
+        options={{ title: 'Выход', tabBarIcon: () => <Text>🚪</Text> }}
+        listeners={{ tabPress: (e) => { e.preventDefault(); handleLogout(); } }}
       />
       <Tabs.Screen name="admin" options={{ title: 'Аналитика', tabBarIcon: () => <Text>📊</Text>, href: user?.role === 'admin' ? undefined : null }} />
     </Tabs>

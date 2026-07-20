@@ -22,11 +22,5 @@ export default function Index() {
     );
   }
 
-  if (!user) {
-    return <LoginScreen onLogin={login} />;
-  }
-
-  return (
-    <View style={{ flex: 1, backgroundColor: '#F5F6FA' }} />
-  );
+  return <LoginScreen onLogin={login} />;
 }

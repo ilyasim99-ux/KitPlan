@@ -1,4 +1,5 @@
-const logout = async () => {
-  await AsyncStorage.removeItem('currentUser');
-  setUser(null);
-};
+import { View } from 'react-native';
+
+export default function LogoutScreen() {
+  return <View />;
+}

@@ -28,20 +28,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    checkSavedUser();
+    AsyncStorage.getItem('currentUser').then(data => {
+      if (data) setUser(JSON.parse(data));
+      setLoading(false);
+    });
   }, []);
-
-  const checkSavedUser = async () => {
-    try {
-      const savedUser = await AsyncStorage.getItem('currentUser');
-      if (savedUser) {
-        setUser(JSON.parse(savedUser));
-      }
-    } catch (e) {
-      console.log('Ошибка загрузки:', e);
-    }
-    setLoading(false);
-  };
 
   const login = async (newUser: User) => {
     await AsyncStorage.setItem('currentUser', JSON.stringify(newUser));
