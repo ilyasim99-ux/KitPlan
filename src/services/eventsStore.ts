@@ -22,7 +22,7 @@ class EventsStore {
       this.notify();
       return [...this.events];
     } catch (e) {
-      console.log('Ошибка загрузки с сервера:', e);
+      console.log('Ошибка загрузки с сервера, используем моки:', e);
       this.events = [...MOCK_EVENTS];
       this.loaded = true;
       this.notify();
@@ -51,13 +51,13 @@ class EventsStore {
         budgetPlanned: event.budgetPlanned,
         budgetSpent: event.budgetSpent,
         unionId: event.unionId,
-        unionName: event.unionName,
-        unionColor: event.unionColor,
       });
       this.events.push(created);
       this.notify();
     } catch (e) {
       console.log('Ошибка создания:', e);
+      this.events.push(event);
+      this.notify();
     }
   }
 
@@ -157,7 +157,8 @@ class EventsStore {
   }
 
   private notify(): void {
-    this.listeners.forEach(l => l([...this.events]));
+    const copy = [...this.events];
+    this.listeners.forEach(l => l(copy));
   }
 }
 
