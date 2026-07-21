@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
-  ScrollView,
-  StyleSheet,
+  ScrollView, StyleSheet,
   Text, TextInput, TouchableOpacity,
   View,
 } from 'react-native';
@@ -75,6 +74,11 @@ function getTypeLabel(type: string): string {
   return EVENT_TYPES.find(t => t.key === type)?.label || type;
 }
 
+const MAX_CUSTOM_DESC_LENGTH = 500;
+const MAX_LOCATION_LENGTH = 100;
+const MAX_PARTICIPANTS = 999999;
+const MAX_BUDGET = 999999999999;
+
 export default function EventForm({
   visible, onClose, onSave, onDelete, onCopy,
   initialDate, editEvent, existingEvents,
@@ -123,7 +127,7 @@ export default function EventForm({
 
   useEffect(() => {
     if (editEvent) {
-      setType(editEvent.type); setCustomDesc(editEvent.customDescription || '');
+      setType(editEvent.type); setCustomDesc((editEvent.customDescription || '').slice(0, MAX_CUSTOM_DESC_LENGTH));
       setLevel(editEvent.level); setFormat(editEvent.format);
       if (editEvent.timeOfDay && editEvent.timeOfDay.includes('-')) {
         const [from, to] = editEvent.timeOfDay.split('-');
@@ -131,15 +135,15 @@ export default function EventForm({
       } else { setTimeFrom(editEvent.timeOfDay || ''); setTimeTo(''); }
       const loc = editEvent.location || '';
       setLocation(LOCATIONS.includes(loc) ? loc : 'Другое');
-      setCustomLocation(LOCATIONS.includes(loc) ? '' : loc);
-      setParticipants(String(editEvent.expectedParticipants));
+      setCustomLocation(LOCATIONS.includes(loc) ? '' : loc.slice(0, MAX_LOCATION_LENGTH));
+      setParticipants(String(Math.min(editEvent.expectedParticipants, MAX_PARTICIPANTS)));
       setAudience(editEvent.audience);
       setStartDate(formatDate(editEvent.startDate));
       setEndDate(formatDate(editEvent.endDate));
       setParentEventId(editEvent.parentEventId || '');
       setSelectedUnionId(editEvent.unionId || '');
-      setBudgetPlanned(editEvent.budgetPlanned != null ? String(editEvent.budgetPlanned) : '0');
-      setBudgetSpent(editEvent.budgetSpent != null ? String(editEvent.budgetSpent) : '');
+      setBudgetPlanned(editEvent.budgetPlanned != null ? String(Math.min(editEvent.budgetPlanned, MAX_BUDGET)) : '0');
+      setBudgetSpent(editEvent.budgetSpent != null ? String(Math.min(editEvent.budgetSpent, MAX_BUDGET)) : '');
     } else {
       setType(''); setCustomDesc(''); setLevel(''); setFormat('');
       setTimeFrom(''); setTimeTo(''); setLocation(''); setCustomLocation('');
@@ -173,17 +177,23 @@ export default function EventForm({
   const handleSave = () => {
     if (!startDate) { Alert.alert('Ошибка', 'Выберите дату начала'); return; }
     if (!endDate) { Alert.alert('Ошибка', 'Выберите дату окончания'); return; }
+    if (unformatDate(startDate) > unformatDate(endDate)) { Alert.alert('Ошибка', 'Дата начала не может быть позже даты окончания'); return; }
     if (isAdmin && !isEditing && !selectedUnionId) { Alert.alert('Ошибка', 'Выберите объединение'); return; }
     if (!type) { Alert.alert('Ошибка', 'Выберите тип'); return; }
     if (type === 'custom' && !customDesc.trim()) { Alert.alert('Ошибка', 'Опишите формат'); return; }
+    if (customDesc.length > MAX_CUSTOM_DESC_LENGTH) { Alert.alert('Ошибка', `Описание не должно превышать ${MAX_CUSTOM_DESC_LENGTH} символов`); return; }
     if (!level) { Alert.alert('Ошибка', 'Выберите уровень'); return; }
     if (!format) { Alert.alert('Ошибка', 'Выберите формат'); return; }
     if (!timeFrom) { Alert.alert('Ошибка', 'Выберите время начала'); return; }
     if (!timeTo) { Alert.alert('Ошибка', 'Выберите время окончания'); return; }
     if (!location) { Alert.alert('Ошибка', 'Выберите место'); return; }
     if (location === 'Другое' && !customLocation.trim()) { Alert.alert('Ошибка', 'Укажите место'); return; }
+    if (customLocation.length > MAX_LOCATION_LENGTH) { Alert.alert('Ошибка', `Место не должно превышать ${MAX_LOCATION_LENGTH} символов`); return; }
     if (!participants || parseInt(participants) <= 0) { Alert.alert('Ошибка', 'Укажите количество участников'); return; }
+    if (parseInt(participants) > MAX_PARTICIPANTS) { Alert.alert('Ошибка', `Максимальное число участников: ${MAX_PARTICIPANTS.toLocaleString()}`); return; }
     if (!audience) { Alert.alert('Ошибка', 'Выберите тип участников'); return; }
+    if (budgetPlanned && parseFloat(budgetPlanned) > MAX_BUDGET) { Alert.alert('Ошибка', `Бюджет не должен превышать ${MAX_BUDGET.toLocaleString()} ₽`); return; }
+    if (budgetSpent && parseFloat(budgetSpent) > MAX_BUDGET) { Alert.alert('Ошибка', `Бюджет не должен превышать ${MAX_BUDGET.toLocaleString()} ₽`); return; }
     if (checkConflict()) { Alert.alert('Конфликт', 'На эту дату, время и место уже запланировано мероприятие.'); return; }
 
     const finalUnionColor = parentEventId && selectedParent ? selectedParent.unionColor : (selectedUnion?.color || editEvent?.unionColor || '#000');
@@ -282,7 +292,12 @@ export default function EventForm({
                 <Text style={[styles.chipText, type === t.key && styles.chipTextActive]}>{t.label}</Text>
               </TouchableOpacity>
             ))}</View>
-            {type === 'custom' && <><Text style={[styles.label, { color: theme.subTextColor }]}>Описание формата *</Text><TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Опишите формат" placeholderTextColor={theme.subTextColor} value={customDesc} onChangeText={setCustomDesc} /></>}
+            {type === 'custom' && (
+              <>
+                <Text style={[styles.label, { color: theme.subTextColor }]}>Описание формата *</Text>
+                <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Опишите формат" placeholderTextColor={theme.subTextColor} value={customDesc} onChangeText={setCustomDesc} maxLength={MAX_CUSTOM_DESC_LENGTH} />
+              </>
+            )}
             <Text style={[styles.label, { color: theme.subTextColor }]}>Уровень *</Text>
             <View style={styles.chipContainer}>{LEVELS.map(l => (
               <TouchableOpacity key={l} style={[styles.chip, level === l && styles.chipActive]} onPress={() => setLevel(level === l ? '' : l)}>
@@ -309,17 +324,19 @@ export default function EventForm({
             <TouchableOpacity style={[styles.dateButton, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg }]} onPress={() => setShowLocationPicker(true)}>
               <Text style={[styles.dateButtonText, !location && { color: theme.subTextColor }, { color: theme.textColor }]}>{location === 'Другое' ? `Другое: ${customLocation || ''}` : location || 'Выберите место'}</Text>
             </TouchableOpacity>
-            {location === 'Другое' && <TextInput style={[styles.input, { marginTop: 8, borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Введите место" placeholderTextColor={theme.subTextColor} value={customLocation} onChangeText={setCustomLocation} />}
+            {location === 'Другое' && (
+              <TextInput style={[styles.input, { marginTop: 8, borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Введите место" placeholderTextColor={theme.subTextColor} value={customLocation} onChangeText={setCustomLocation} maxLength={MAX_LOCATION_LENGTH} />
+            )}
             <Text style={[styles.label, { color: theme.subTextColor }]}>Ожидаемое количество участников *</Text>
-            <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Число" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={participants} onChangeText={setParticipants} />
+            <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Число" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={participants} onChangeText={setParticipants} maxLength={6} />
             {isAdmin && (
               <>
                 <Text style={[styles.label, { color: theme.subTextColor }]}>Бюджет плановый (₽)</Text>
-                <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="0" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetPlanned} onChangeText={setBudgetPlanned} />
+                <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="0" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetPlanned} onChangeText={setBudgetPlanned} maxLength={12} />
                 {isCompleted && (
                   <>
                     <Text style={[styles.label, { color: theme.subTextColor }]}>Бюджет фактический (₽)</Text>
-                    <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Сумма" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetSpent} onChangeText={setBudgetSpent} />
+                    <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Сумма" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetSpent} onChangeText={setBudgetSpent} maxLength={12} />
                   </>
                 )}
               </>

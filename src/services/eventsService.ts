@@ -125,6 +125,7 @@ export function getUnionEvents(unionId: string): Event[] {
 
 export function getMarkedDates(events: Event[]) {
   const marked: Record<string, any> = {};
+  const MAX_DOTS = 5;
 
   events.forEach(event => {
     const start = new Date(event.startDate);
@@ -135,7 +136,9 @@ export function getMarkedDates(events: Event[]) {
       if (!marked[dateStr]) {
         marked[dateStr] = { marked: true, dots: [] };
       }
-      marked[dateStr].dots.push({ key: event.id, color: event.unionColor });
+      if (marked[dateStr].dots.length < MAX_DOTS) {
+        marked[dateStr].dots.push({ key: event.id, color: event.unionColor });
+      }
     }
   });
 

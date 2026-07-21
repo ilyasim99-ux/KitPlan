@@ -98,6 +98,14 @@ export default function PlanningScreen() {
   const handleEditEvent = (event: Event) => { setEditingEvent(event); setShowForm(true); };
 
   const handleSaveEvent = (eventData: any) => {
+    const MAX_PER_DAY = 2;
+    const unionId = eventData.unionId || user?.id;
+    const sameDayCount = events.filter(e => e.startDate === eventData.startDate && e.unionId === unionId && e.id !== eventData.id).length;
+    if (!eventData.id && sameDayCount >= MAX_PER_DAY) {
+      Alert.alert('Ограничение', `Нельзя создать более ${MAX_PER_DAY} мероприятий от одного объединения на одну дату.`);
+      return;
+    }
+
     const typeLabels: Record<string, string> = {
       rehearsal: 'Репетиция', lesson: 'Занятие', meeting: 'Встреча',
       concert: 'Концерт', contest: 'Конкурс', custom: eventData.customDescription || 'Свой формат',

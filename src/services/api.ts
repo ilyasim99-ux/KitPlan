@@ -23,13 +23,19 @@ export const api = {
   },
 
   getEvents: async () => {
-    const { data, error } = await supabase
-      .from('events')
-      .select('*')
-      .order('start_date', { ascending: false });
+    try {
+      const { data, error } = await supabase
+        .from('events')
+        .select('*')
+        .order('start_date', { ascending: false });
 
-    if (error) throw error;
-    return (data || []).map(formatEvent);
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error('Invalid response');
+      return data.map(formatEvent);
+    } catch (e) {
+      console.log('Ошибка загрузки событий:', e);
+      return [];
+    }
   },
 
   createEvent: async (event: any) => {
@@ -125,26 +131,26 @@ function formatEvent(row: any) {
 
 function formatEventToDB(event: any): any {
   const db: any = {};
-  if (event.title !== undefined) db.title = event.title;
+  if (event.title !== undefined) db.title = String(event.title || '').slice(0, 200);
   if (event.type !== undefined) db.type = event.type;
-  if (event.customDescription !== undefined) db.custom_description = event.customDescription;
+  if (event.customDescription !== undefined) db.custom_description = String(event.customDescription || '').slice(0, 500);
   if (event.startDate !== undefined) db.start_date = event.startDate;
   if (event.endDate !== undefined) db.end_date = event.endDate;
   if (event.level !== undefined) db.level = event.level;
   if (event.format !== undefined) db.format = event.format;
   if (event.timeOfDay !== undefined) db.time_of_day = event.timeOfDay;
-  if (event.location !== undefined) db.location = event.location;
-  if (event.expectedParticipants !== undefined) db.expected_participants = event.expectedParticipants;
-  if (event.actualParticipants !== undefined) db.actual_participants = event.actualParticipants;
+  if (event.location !== undefined) db.location = String(event.location || '').slice(0, 100);
+  if (event.expectedParticipants !== undefined) db.expected_participants = Math.min(parseInt(event.expectedParticipants) || 0, 999999);
+  if (event.actualParticipants !== undefined) db.actual_participants = Math.min(parseInt(event.actualParticipants) || 0, 999999);
   if (event.audience !== undefined) db.audience = event.audience;
   if (event.status !== undefined) db.status = event.status;
   if (event.confirmedAt !== undefined) db.confirmed_at = event.confirmedAt;
   if (event.parentEventId !== undefined) db.parent_event_id = parseInt(event.parentEventId) || null;
   if (event.parentEventTitle !== undefined) db.parent_event_title = event.parentEventTitle;
-  if (event.budgetPlanned !== undefined) db.budget_planned = event.budgetPlanned;
-  if (event.budgetSpent !== undefined) db.budget_spent = event.budgetSpent;
+  if (event.budgetPlanned !== undefined) db.budget_planned = Math.min(parseFloat(event.budgetPlanned) || 0, 999999999999);
+  if (event.budgetSpent !== undefined) db.budget_spent = Math.min(parseFloat(event.budgetSpent) || 0, 999999999999);
   if (event.unionId !== undefined) db.union_id = parseInt(event.unionId) || null;
-  if (event.unionName !== undefined) db.union_name = event.unionName;
+  if (event.unionName !== undefined) db.union_name = String(event.unionName || '');
   if (event.unionColor !== undefined) db.union_color = event.unionColor;
   return db;
 }
