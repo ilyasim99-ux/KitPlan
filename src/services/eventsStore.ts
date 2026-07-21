@@ -51,6 +51,8 @@ class EventsStore {
         budgetPlanned: event.budgetPlanned,
         budgetSpent: event.budgetSpent,
         unionId: event.unionId,
+        unionName: event.unionName,
+        unionColor: event.unionColor,
       });
       this.events.push(created);
       this.notify();
