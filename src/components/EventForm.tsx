@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
-  ScrollView, StyleSheet,
+  ScrollView,
+  StyleSheet,
   Text, TextInput, TouchableOpacity,
   View,
 } from 'react-native';
 import { Calendar } from 'react-native-calendars';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../hooks/useTheme';
 import { Event } from '../services/eventsService';
 
 interface EventFormProps {
@@ -78,6 +81,7 @@ export default function EventForm({
   currentUserId, isAdmin, allEvents,
 }: EventFormProps) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
 
   const [type, setType] = useState('');
   const [customDesc, setCustomDesc] = useState('');
@@ -119,10 +123,8 @@ export default function EventForm({
 
   useEffect(() => {
     if (editEvent) {
-      setType(editEvent.type);
-      setCustomDesc(editEvent.customDescription || '');
-      setLevel(editEvent.level);
-      setFormat(editEvent.format);
+      setType(editEvent.type); setCustomDesc(editEvent.customDescription || '');
+      setLevel(editEvent.level); setFormat(editEvent.format);
       if (editEvent.timeOfDay && editEvent.timeOfDay.includes('-')) {
         const [from, to] = editEvent.timeOfDay.split('-');
         setTimeFrom(from.trim()); setTimeTo(to.trim());
@@ -184,21 +186,15 @@ export default function EventForm({
     if (!audience) { Alert.alert('Ошибка', 'Выберите тип участников'); return; }
     if (checkConflict()) { Alert.alert('Конфликт', 'На эту дату, время и место уже запланировано мероприятие.'); return; }
 
-    const finalUnionColor = parentEventId && selectedParent
-      ? selectedParent.unionColor
-      : (selectedUnion?.color || editEvent?.unionColor || '#000');
-
+    const finalUnionColor = parentEventId && selectedParent ? selectedParent.unionColor : (selectedUnion?.color || editEvent?.unionColor || '#000');
     onSave({
-      id: editEvent?.id, unionId: effectiveUnionId,
-      unionName: selectedUnion?.name || editEvent?.unionName || '',
-      unionColor: finalUnionColor,
-      type, customDescription: type === 'custom' ? customDesc : undefined,
-      level, format, timeOfDay: `${timeFrom} - ${timeTo}`,
-      location: actualLocation, expectedParticipants: parseInt(participants) || 0,
-      audience, startDate: unformatDate(startDate), endDate: unformatDate(endDate),
+      id: editEvent?.id, unionId: effectiveUnionId, unionName: selectedUnion?.name || editEvent?.unionName || '',
+      unionColor: finalUnionColor, type, customDescription: type === 'custom' ? customDesc : undefined,
+      level, format, timeOfDay: `${timeFrom} - ${timeTo}`, location: actualLocation,
+      expectedParticipants: parseInt(participants) || 0, audience,
+      startDate: unformatDate(startDate), endDate: unformatDate(endDate),
       parentEventId: parentEventId || undefined, parentEventTitle: selectedParent?.title || undefined,
-      budgetPlanned: parseFloat(budgetPlanned) || 0,
-      budgetSpent: budgetSpent ? parseFloat(budgetSpent) : undefined,
+      budgetPlanned: parseFloat(budgetPlanned) || 0, budgetSpent: budgetSpent ? parseFloat(budgetSpent) : undefined,
     });
   };
 
@@ -220,191 +216,198 @@ export default function EventForm({
   if (isReadOnly && editEvent) {
     return (
       <Modal visible={visible} animationType="slide" transparent>
-        <View style={styles.overlay}><View style={styles.container}>
-          <View style={styles.header}><Text style={styles.headerTitle}>Просмотр</Text><TouchableOpacity onPress={onClose}><Text style={styles.closeButton}>✕</Text></TouchableOpacity></View>
-          <ScrollView style={styles.form} contentContainerStyle={{ paddingBottom: bottomPadding }}>
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Объединение:</Text><View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={[styles.colorDot, { backgroundColor: editEvent.unionColor }]} /><Text style={styles.readOnlyValue}>{editEvent.unionName}</Text></View></View>
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Дата:</Text><Text style={styles.readOnlyValue}>{formatDate(editEvent.startDate)}{editEvent.endDate !== editEvent.startDate ? ` — ${formatDate(editEvent.endDate)}` : ''}</Text></View>
-            {editEvent.parentEventTitle && <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>В рамках:</Text><Text style={[styles.readOnlyValue, { color: '#4A90D9' }]}>{editEvent.parentEventTitle}</Text></View>}
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Тип:</Text><Text style={styles.readOnlyValue}>{getTypeLabel(editEvent.type)}</Text></View>
-            {editEvent.type === 'custom' && editEvent.customDescription && <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Описание:</Text><Text style={styles.readOnlyValue}>{editEvent.customDescription}</Text></View>}
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Уровень:</Text><Text style={styles.readOnlyValue}>{editEvent.level}</Text></View>
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Формат:</Text><Text style={styles.readOnlyValue}>{editEvent.format}</Text></View>
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Время:</Text><Text style={styles.readOnlyValue}>{editEvent.timeOfDay || '—'}</Text></View>
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Место:</Text><Text style={styles.readOnlyValue}>{editEvent.location}</Text></View>
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Участников:</Text><Text style={styles.readOnlyValue}>{editEvent.expectedParticipants}</Text></View>
-            <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Тип участников:</Text><Text style={styles.readOnlyValue}>{AUDIENCES.find(a => a.key === editEvent.audience)?.label}</Text></View>
-            {editEvent.budgetPlanned != null && <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Бюджет план:</Text><Text style={styles.readOnlyValue}>{editEvent.budgetPlanned} ₽</Text></View>}
-            {editEvent.budgetSpent != null && <View style={styles.readOnlyRow}><Text style={styles.readOnlyLabel}>Бюджет факт:</Text><Text style={styles.readOnlyValue}>{editEvent.budgetSpent} ₽</Text></View>}
-          </ScrollView>
-        </View></View>
+        <View style={styles.overlay}>
+          <View style={[styles.container, { backgroundColor: theme.modalBg }]}>
+            <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
+              <Text style={[styles.headerTitle, { color: theme.textColor }]}>Просмотр</Text>
+              <TouchableOpacity onPress={onClose}><Text style={styles.closeButton}>✕</Text></TouchableOpacity>
+            </View>
+            <KeyboardAwareScrollView style={styles.form} contentContainerStyle={{ paddingBottom: bottomPadding }}>
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}>
+                <Text style={styles.readOnlyLabel}>Объединение:</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={[styles.colorDot, { backgroundColor: editEvent.unionColor }]} /><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.unionName}</Text></View>
+              </View>
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Дата:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{formatDate(editEvent.startDate)}{editEvent.endDate !== editEvent.startDate ? ` — ${formatDate(editEvent.endDate)}` : ''}</Text></View>
+              {editEvent.parentEventTitle && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>В рамках:</Text><Text style={[styles.readOnlyValue, { color: '#4A90D9' }]}>{editEvent.parentEventTitle}</Text></View>}
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Тип:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{getTypeLabel(editEvent.type)}</Text></View>
+              {editEvent.type === 'custom' && editEvent.customDescription && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Описание:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.customDescription}</Text></View>}
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Уровень:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.level}</Text></View>
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Формат:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.format}</Text></View>
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Время:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.timeOfDay || '—'}</Text></View>
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Место:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.location}</Text></View>
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Участников:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.expectedParticipants}</Text></View>
+              <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Тип участников:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{AUDIENCES.find(a => a.key === editEvent.audience)?.label}</Text></View>
+              {editEvent.budgetPlanned != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет план:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetPlanned} ₽</Text></View>}
+              {editEvent.budgetSpent != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет факт:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetSpent} ₽</Text></View>}
+            </KeyboardAwareScrollView>
+          </View>
+        </View>
       </Modal>
     );
   }
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.overlay}><View style={styles.container}>
-        <View style={styles.header}><Text style={styles.headerTitle}>{isEditing ? 'Редактирование' : 'Новое мероприятие'}</Text><TouchableOpacity onPress={onClose}><Text style={styles.closeButton}>✕</Text></TouchableOpacity></View>
-        <ScrollView style={styles.form} contentContainerStyle={{ paddingBottom: bottomPadding }}>
-          {isAdmin && !isEditing && (
-            <>
-              <Text style={styles.label}>Объединение *</Text>
-              <TouchableOpacity style={styles.dateButton} onPress={() => setShowUnionPicker(true)}>
-                <Text style={[styles.dateButtonText, !selectedUnionId && { color: '#999' }]}>{selectedUnion ? selectedUnion.name : 'Выберите объединение'}</Text>
+      <View style={styles.overlay}>
+        <View style={[styles.container, { backgroundColor: theme.modalBg }]}>
+          <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
+            <Text style={[styles.headerTitle, { color: theme.textColor }]}>{isEditing ? 'Редактирование' : 'Новое мероприятие'}</Text>
+            <TouchableOpacity onPress={onClose}><Text style={styles.closeButton}>✕</Text></TouchableOpacity>
+          </View>
+          <KeyboardAwareScrollView style={styles.form} contentContainerStyle={{ paddingBottom: bottomPadding }} extraScrollHeight={20} enableOnAndroid>
+            {isAdmin && !isEditing && (
+              <>
+                <Text style={[styles.label, { color: theme.subTextColor }]}>Объединение *</Text>
+                <TouchableOpacity style={[styles.dateButton, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg }]} onPress={() => setShowUnionPicker(true)}>
+                  <Text style={[styles.dateButtonText, !selectedUnionId && { color: theme.subTextColor }, { color: theme.textColor }]}>{selectedUnion ? selectedUnion.name : 'Выберите объединение'}</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Дата начала *</Text>
+            <TouchableOpacity style={[styles.dateButton, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg }]} onPress={() => setStartDatePickerVisible(true)}>
+              <Text style={[styles.dateButtonText, !startDate && { color: theme.subTextColor }, { color: theme.textColor }]}>{startDate || 'Выберите дату'}</Text>
+            </TouchableOpacity>
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Дата окончания *</Text>
+            <TouchableOpacity style={[styles.dateButton, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg }]} onPress={() => setEndDatePickerVisible(true)}>
+              <Text style={[styles.dateButtonText, !endDate && { color: theme.subTextColor }, { color: theme.textColor }]}>{endDate || 'Выберите дату'}</Text>
+            </TouchableOpacity>
+            <Text style={[styles.label, { color: theme.subTextColor }]}>В рамках мероприятия</Text>
+            <TouchableOpacity style={[styles.dateButton, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg }]} onPress={() => setShowParentPicker(true)}>
+              <Text style={[styles.dateButtonText, !parentEventId && { color: theme.subTextColor }, { color: theme.textColor }]}>{selectedParent ? selectedParent.title : 'Не выбрано'}</Text>
+            </TouchableOpacity>
+            {parentEventId && <TouchableOpacity style={{ marginTop: 4 }} onPress={() => setParentEventId('')}><Text style={{ color: '#E74C3C', fontSize: 12 }}>✕ Сбросить</Text></TouchableOpacity>}
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Тип мероприятия *</Text>
+            <View style={styles.chipContainer}>{EVENT_TYPES.map(t => (
+              <TouchableOpacity key={t.key} style={[styles.chip, type === t.key && styles.chipActive]} onPress={() => setType(type === t.key ? '' : t.key)}>
+                <Text style={[styles.chipText, type === t.key && styles.chipTextActive]}>{t.label}</Text>
               </TouchableOpacity>
-            </>
-          )}
-          <Text style={styles.label}>Дата начала *</Text>
-          <TouchableOpacity style={styles.dateButton} onPress={() => setStartDatePickerVisible(true)}><Text style={[styles.dateButtonText, !startDate && { color: '#999' }]}>{startDate || 'Выберите дату'}</Text></TouchableOpacity>
-          <Text style={styles.label}>Дата окончания *</Text>
-          <TouchableOpacity style={styles.dateButton} onPress={() => setEndDatePickerVisible(true)}><Text style={[styles.dateButtonText, !endDate && { color: '#999' }]}>{endDate || 'Выберите дату'}</Text></TouchableOpacity>
-          <Text style={styles.label}>В рамках мероприятия</Text>
-          <TouchableOpacity style={styles.dateButton} onPress={() => setShowParentPicker(true)}>
-            <Text style={[styles.dateButtonText, !parentEventId && { color: '#999' }]}>{selectedParent ? selectedParent.title : 'Не выбрано'}</Text>
-          </TouchableOpacity>
-          {parentEventId && <TouchableOpacity style={{ marginTop: 4 }} onPress={() => setParentEventId('')}><Text style={{ color: '#E74C3C', fontSize: 12 }}>✕ Сбросить</Text></TouchableOpacity>}
-          <Text style={styles.label}>Тип мероприятия *</Text>
-          <View style={styles.chipContainer}>{EVENT_TYPES.map(t => (
-            <TouchableOpacity key={t.key} style={[styles.chip, type === t.key && styles.chipActive]} onPress={() => setType(type === t.key ? '' : t.key)}>
-              <Text style={[styles.chipText, type === t.key && styles.chipTextActive]}>{t.label}</Text>
-            </TouchableOpacity>
-          ))}</View>
-          {type === 'custom' && <><Text style={styles.label}>Описание формата *</Text><TextInput style={styles.input} placeholder="Опишите формат" placeholderTextColor="#999" value={customDesc} onChangeText={setCustomDesc} /></>}
-          <Text style={styles.label}>Уровень *</Text>
-          <View style={styles.chipContainer}>{LEVELS.map(l => (
-            <TouchableOpacity key={l} style={[styles.chip, level === l && styles.chipActive]} onPress={() => setLevel(level === l ? '' : l)}>
-              <Text style={[styles.chipText, level === l && styles.chipTextActive]}>{l}</Text>
-            </TouchableOpacity>
-          ))}</View>
-          <Text style={styles.label}>Формат *</Text>
-          <View style={styles.chipContainer}>{FORMATS.map(f => (
-            <TouchableOpacity key={f} style={[styles.chip, format === f && styles.chipActive]} onPress={() => setFormat(format === f ? '' : f)}>
-              <Text style={[styles.chipText, format === f && styles.chipTextActive]}>{f}</Text>
-            </TouchableOpacity>
-          ))}</View>
-          <Text style={styles.label}>Время *</Text>
-          <View style={styles.timeRow}>
-            <TouchableOpacity style={styles.timeButton} onPress={() => setTimeFromPickerVisible(true)}><Text style={[styles.dateButtonText, !timeFrom && { color: '#999' }]}>{timeFrom || 'с'}</Text></TouchableOpacity>
-            <Text style={styles.timeSeparator}>—</Text>
-            <TouchableOpacity style={styles.timeButton} onPress={() => setTimeToPickerVisible(true)}><Text style={[styles.dateButtonText, !timeTo && { color: '#999' }]}>{timeTo || 'по'}</Text></TouchableOpacity>
-          </View>
-          <Text style={styles.label}>Место *</Text>
-          <TouchableOpacity style={styles.dateButton} onPress={() => setShowLocationPicker(true)}>
-            <Text style={[styles.dateButtonText, !location && { color: '#999' }]}>{location === 'Другое' ? `Другое: ${customLocation || ''}` : location || 'Выберите место'}</Text>
-          </TouchableOpacity>
-          {location === 'Другое' && <TextInput style={[styles.input, { marginTop: 8 }]} placeholder="Введите место" placeholderTextColor="#999" value={customLocation} onChangeText={setCustomLocation} />}
-          <Text style={styles.label}>Ожидаемое количество участников *</Text>
-          <TextInput style={styles.input} placeholder="Число" placeholderTextColor="#999" keyboardType="numeric" value={participants} onChangeText={setParticipants} />
-          {isAdmin && (
-            <>
-              <Text style={styles.label}>Бюджет плановый (₽)</Text>
-              <TextInput style={styles.input} placeholder="0" placeholderTextColor="#999" keyboardType="numeric" value={budgetPlanned} onChangeText={setBudgetPlanned} />
-              {isCompleted && (
-                <>
-                  <Text style={styles.label}>Бюджет фактический (₽)</Text>
-                  <TextInput style={styles.input} placeholder="Сумма" placeholderTextColor="#999" keyboardType="numeric" value={budgetSpent} onChangeText={setBudgetSpent} />
-                </>
-              )}
-            </>
-          )}
-          <Text style={styles.label}>Тип участников *</Text>
-          <View style={styles.chipContainer}>{AUDIENCES.map(a => (
-            <TouchableOpacity key={a.key} style={[styles.chip, audience === a.key && styles.chipActive]} onPress={() => setAudience(audience === a.key ? '' : a.key)}>
-              <Text style={[styles.chipText, audience === a.key && styles.chipTextActive]} numberOfLines={2}>{a.label}</Text>
-            </TouchableOpacity>
-          ))}</View>
-
-          <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-            <Text style={styles.saveButtonText}>{isEditing ? 'Сохранить' : 'Сохранить мероприятие'}</Text>
-          </TouchableOpacity>
-          {canCopy && (
-            <TouchableOpacity style={styles.copyButton} onPress={() => setShowCopyCalendar(true)}>
-              <Text style={styles.copyButtonText}>📋 Копировать на другие дни</Text>
-            </TouchableOpacity>
-          )}
-          {canDelete && (
-            <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
-              <Text style={styles.deleteButtonText}>🗑 Удалить</Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-
-        <Modal visible={showUnionPicker} transparent animationType="fade">
-          <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowUnionPicker(false)}>
-            <View style={styles.pickerSheet}><Text style={styles.pickerTitle}>Выберите объединение</Text>
-              <ScrollView style={{ maxHeight: 300 }}>{ALL_UNIONS.map(u => (
-                <TouchableOpacity key={u.id} style={[styles.pickerItem, selectedUnionId === u.id && styles.pickerItemActive]} onPress={() => { setSelectedUnionId(u.id); setShowUnionPicker(false); }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={[styles.colorDot, { backgroundColor: u.color }]} /><Text style={styles.pickerItemText}>{u.name}</Text></View>
-                </TouchableOpacity>
-              ))}</ScrollView>
+            ))}</View>
+            {type === 'custom' && <><Text style={[styles.label, { color: theme.subTextColor }]}>Описание формата *</Text><TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Опишите формат" placeholderTextColor={theme.subTextColor} value={customDesc} onChangeText={setCustomDesc} /></>}
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Уровень *</Text>
+            <View style={styles.chipContainer}>{LEVELS.map(l => (
+              <TouchableOpacity key={l} style={[styles.chip, level === l && styles.chipActive]} onPress={() => setLevel(level === l ? '' : l)}>
+                <Text style={[styles.chipText, level === l && styles.chipTextActive]}>{l}</Text>
+              </TouchableOpacity>
+            ))}</View>
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Формат *</Text>
+            <View style={styles.chipContainer}>{FORMATS.map(f => (
+              <TouchableOpacity key={f} style={[styles.chip, format === f && styles.chipActive]} onPress={() => setFormat(format === f ? '' : f)}>
+                <Text style={[styles.chipText, format === f && styles.chipTextActive]}>{f}</Text>
+              </TouchableOpacity>
+            ))}</View>
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Время *</Text>
+            <View style={styles.timeRow}>
+              <TouchableOpacity style={[styles.timeButton, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg }]} onPress={() => setTimeFromPickerVisible(true)}>
+                <Text style={[styles.dateButtonText, !timeFrom && { color: theme.subTextColor }, { color: theme.textColor }]}>{timeFrom || 'с'}</Text>
+              </TouchableOpacity>
+              <Text style={[styles.timeSeparator, { color: theme.subTextColor }]}>—</Text>
+              <TouchableOpacity style={[styles.timeButton, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg }]} onPress={() => setTimeToPickerVisible(true)}>
+                <Text style={[styles.dateButtonText, !timeTo && { color: theme.subTextColor }, { color: theme.textColor }]}>{timeTo || 'по'}</Text>
+              </TouchableOpacity>
             </View>
-          </TouchableOpacity>
-        </Modal>
-        <Modal visible={showParentPicker} transparent animationType="fade">
-          <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowParentPicker(false)}>
-            <View style={styles.pickerSheet}><Text style={styles.pickerTitle}>Выберите мероприятие</Text>
-              <ScrollView style={{ maxHeight: 300 }}>
-                <TouchableOpacity style={[styles.pickerItem, !parentEventId && styles.pickerItemActive]} onPress={() => { setParentEventId(''); setShowParentPicker(false); }}><Text style={styles.pickerItemText}>Без родительского</Text></TouchableOpacity>
-                {availableParents.map(e => (
-                  <TouchableOpacity key={e.id} style={[styles.pickerItem, parentEventId === e.id && styles.pickerItemActive]} onPress={() => { setParentEventId(e.id); setShowParentPicker(false); }}>
-                    <Text style={styles.pickerItemText}>{e.title}</Text><Text style={styles.pickerItemDate}>{formatDate(e.startDate)}</Text>
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Место *</Text>
+            <TouchableOpacity style={[styles.dateButton, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg }]} onPress={() => setShowLocationPicker(true)}>
+              <Text style={[styles.dateButtonText, !location && { color: theme.subTextColor }, { color: theme.textColor }]}>{location === 'Другое' ? `Другое: ${customLocation || ''}` : location || 'Выберите место'}</Text>
+            </TouchableOpacity>
+            {location === 'Другое' && <TextInput style={[styles.input, { marginTop: 8, borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Введите место" placeholderTextColor={theme.subTextColor} value={customLocation} onChangeText={setCustomLocation} />}
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Ожидаемое количество участников *</Text>
+            <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Число" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={participants} onChangeText={setParticipants} />
+            {isAdmin && (
+              <>
+                <Text style={[styles.label, { color: theme.subTextColor }]}>Бюджет плановый (₽)</Text>
+                <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="0" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetPlanned} onChangeText={setBudgetPlanned} />
+                {isCompleted && (
+                  <>
+                    <Text style={[styles.label, { color: theme.subTextColor }]}>Бюджет фактический (₽)</Text>
+                    <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Сумма" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetSpent} onChangeText={setBudgetSpent} />
+                  </>
+                )}
+              </>
+            )}
+            <Text style={[styles.label, { color: theme.subTextColor }]}>Тип участников *</Text>
+            <View style={styles.chipContainer}>{AUDIENCES.map(a => (
+              <TouchableOpacity key={a.key} style={[styles.chip, audience === a.key && styles.chipActive]} onPress={() => setAudience(audience === a.key ? '' : a.key)}>
+                <Text style={[styles.chipText, audience === a.key && styles.chipTextActive]} numberOfLines={2}>{a.label}</Text>
+              </TouchableOpacity>
+            ))}</View>
+            <TouchableOpacity style={styles.saveButton} onPress={handleSave}><Text style={styles.saveButtonText}>{isEditing ? 'Сохранить' : 'Сохранить мероприятие'}</Text></TouchableOpacity>
+            {canCopy && <TouchableOpacity style={styles.copyButton} onPress={() => setShowCopyCalendar(true)}><Text style={styles.copyButtonText}>📋 Копировать на другие дни</Text></TouchableOpacity>}
+            {canDelete && <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}><Text style={styles.deleteButtonText}>🗑 Удалить</Text></TouchableOpacity>}
+          </KeyboardAwareScrollView>
+
+          <Modal visible={showUnionPicker} transparent animationType="fade">
+            <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowUnionPicker(false)}>
+              <View style={[styles.pickerSheet, { backgroundColor: theme.modalBg }]}><Text style={[styles.pickerTitle, { color: theme.textColor }]}>Выберите объединение</Text>
+                <ScrollView style={{ maxHeight: 300 }}>{ALL_UNIONS.map(u => (
+                  <TouchableOpacity key={u.id} style={[styles.pickerItem, selectedUnionId === u.id && styles.pickerItemActive]} onPress={() => { setSelectedUnionId(u.id); setShowUnionPicker(false); }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={[styles.colorDot, { backgroundColor: u.color }]} /><Text style={[styles.pickerItemText, { color: theme.textColor }]}>{u.name}</Text></View>
                   </TouchableOpacity>
-                ))}
-              </ScrollView>
+                ))}</ScrollView>
+              </View>
+            </TouchableOpacity>
+          </Modal>
+          <Modal visible={showParentPicker} transparent animationType="fade">
+            <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowParentPicker(false)}>
+              <View style={[styles.pickerSheet, { backgroundColor: theme.modalBg }]}><Text style={[styles.pickerTitle, { color: theme.textColor }]}>Выберите мероприятие</Text>
+                <ScrollView style={{ maxHeight: 300 }}>
+                  <TouchableOpacity style={[styles.pickerItem, !parentEventId && styles.pickerItemActive]} onPress={() => { setParentEventId(''); setShowParentPicker(false); }}><Text style={[styles.pickerItemText, { color: theme.textColor }]}>Без родительского</Text></TouchableOpacity>
+                  {availableParents.map(e => (
+                    <TouchableOpacity key={e.id} style={[styles.pickerItem, parentEventId === e.id && styles.pickerItemActive]} onPress={() => { setParentEventId(e.id); setShowParentPicker(false); }}>
+                      <Text style={[styles.pickerItemText, { color: theme.textColor }]}>{e.title}</Text><Text style={[styles.pickerItemDate, { color: theme.subTextColor }]}>{formatDate(e.startDate)}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            </TouchableOpacity>
+          </Modal>
+          <Modal visible={showLocationPicker} transparent animationType="fade">
+            <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowLocationPicker(false)}>
+              <View style={[styles.pickerSheet, { backgroundColor: theme.modalBg }]}><Text style={[styles.pickerTitle, { color: theme.textColor }]}>Выберите место</Text>
+                <ScrollView style={{ maxHeight: 400 }}>{LOCATIONS.map(loc => (
+                  <TouchableOpacity key={loc} style={[styles.pickerItem, location === loc && styles.pickerItemActive]} onPress={() => { setLocation(loc); if (loc !== 'Другое') setCustomLocation(''); setShowLocationPicker(false); }}>
+                    <Text style={[styles.pickerItemText, { color: theme.textColor }]}>{loc}</Text>
+                  </TouchableOpacity>
+                ))}</ScrollView>
+              </View>
+            </TouchableOpacity>
+          </Modal>
+          <Modal visible={showCopyCalendar} transparent animationType="slide">
+            <View style={styles.overlay}>
+              <View style={[styles.copyCalendarSheet, { backgroundColor: theme.modalBg }]}>
+                <Text style={[styles.copyCalendarTitle, { color: theme.textColor }]}>Выберите даты для копирования</Text>
+                <Calendar current={new Date().toISOString().split('T')[0]} minDate={'2026-01-01'} maxDate={`${new Date().getFullYear() + 2}-12-31`}
+                  onDayPress={(day: any) => { const date = day.dateString; setCopyDates(prev => ({ ...prev, [date]: { selected: !prev[date]?.selected, selectedColor: '#27AE60' } })); }}
+                  markedDates={copyDates} theme={{ ...theme.calTheme, todayTextColor: '#4A90D9', arrowColor: '#4A90D9' }} />
+                <Text style={[styles.copyHint, { color: theme.textColor }]}>Выбрано дней: {Object.keys(copyDates).filter(d => copyDates[d].selected).length}</Text>
+                <TouchableOpacity style={styles.saveButton} onPress={handleCopyToDates}><Text style={styles.saveButtonText}>📋 Создать копии</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => { setShowCopyCalendar(false); setCopyDates({}); }}><Text style={styles.cancelCopyText}>Отмена</Text></TouchableOpacity>
+              </View>
             </View>
-          </TouchableOpacity>
-        </Modal>
-        <Modal visible={showLocationPicker} transparent animationType="fade">
-          <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowLocationPicker(false)}>
-            <View style={styles.pickerSheet}><Text style={styles.pickerTitle}>Выберите место</Text>
-              <ScrollView style={{ maxHeight: 400 }}>{LOCATIONS.map(loc => (
-                <TouchableOpacity key={loc} style={[styles.pickerItem, location === loc && styles.pickerItemActive]} onPress={() => { setLocation(loc); if (loc !== 'Другое') setCustomLocation(''); setShowLocationPicker(false); }}>
-                  <Text style={styles.pickerItemText}>{loc}</Text>
-                </TouchableOpacity>
-              ))}</ScrollView>
-            </View>
-          </TouchableOpacity>
-        </Modal>
-        <Modal visible={showCopyCalendar} transparent animationType="slide">
-          <View style={styles.overlay}>
-            <View style={styles.copyCalendarSheet}>
-              <Text style={styles.copyCalendarTitle}>Выберите даты для копирования</Text>
-              <Calendar current={new Date().toISOString().split('T')[0]} minDate={'2026-01-01'} maxDate={`${new Date().getFullYear() + 2}-12-31`}
-                onDayPress={(day: any) => {
-                  const date = day.dateString;
-                  setCopyDates(prev => ({ ...prev, [date]: { selected: !prev[date]?.selected, selectedColor: '#27AE60' } }));
-                }}
-                markedDates={copyDates} theme={{ todayTextColor: '#4A90D9', arrowColor: '#4A90D9' }} />
-              <Text style={styles.copyHint}>Выбрано дней: {Object.keys(copyDates).filter(d => copyDates[d].selected).length}</Text>
-              <TouchableOpacity style={styles.saveButton} onPress={handleCopyToDates}><Text style={styles.saveButtonText}>📋 Создать копии</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => { setShowCopyCalendar(false); setCopyDates({}); }}><Text style={styles.cancelCopyText}>Отмена</Text></TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-        <DateTimePickerModal isVisible={isStartDatePickerVisible} mode="date" onConfirm={(date: Date) => { const y = date.getFullYear(); const m = String(date.getMonth() + 1).padStart(2, '0'); const d = String(date.getDate()).padStart(2, '0'); setStartDate(`${d}.${m}.${y}`); if (!endDate || unformatDate(endDate) < `${y}-${m}-${d}`) setEndDate(`${d}.${m}.${y}`); setStartDatePickerVisible(false); }} onCancel={() => setStartDatePickerVisible(false)} locale="ru" />
-        <DateTimePickerModal isVisible={isEndDatePickerVisible} mode="date" onConfirm={(date: Date) => { const y = date.getFullYear(); const m = String(date.getMonth() + 1).padStart(2, '0'); const d = String(date.getDate()).padStart(2, '0'); setEndDate(`${d}.${m}.${y}`); setEndDatePickerVisible(false); }} onCancel={() => setEndDatePickerVisible(false)} locale="ru" />
-        <DateTimePickerModal isVisible={isTimeFromPickerVisible} mode="time" onConfirm={(date: Date) => { setTimeFrom(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`); setTimeFromPickerVisible(false); }} onCancel={() => setTimeFromPickerVisible(false)} locale="ru" is24Hour />
-        <DateTimePickerModal isVisible={isTimeToPickerVisible} mode="time" onConfirm={(date: Date) => { setTimeTo(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`); setTimeToPickerVisible(false); }} onCancel={() => setTimeToPickerVisible(false)} locale="ru" is24Hour />
-      </View></View>
+          </Modal>
+          <DateTimePickerModal isVisible={isStartDatePickerVisible} mode="date" onConfirm={(date: Date) => { const y = date.getFullYear(); const m = String(date.getMonth() + 1).padStart(2, '0'); const d = String(date.getDate()).padStart(2, '0'); setStartDate(`${d}.${m}.${y}`); if (!endDate || unformatDate(endDate) < `${y}-${m}-${d}`) setEndDate(`${d}.${m}.${y}`); setStartDatePickerVisible(false); }} onCancel={() => setStartDatePickerVisible(false)} locale="ru" />
+          <DateTimePickerModal isVisible={isEndDatePickerVisible} mode="date" onConfirm={(date: Date) => { const y = date.getFullYear(); const m = String(date.getMonth() + 1).padStart(2, '0'); const d = String(date.getDate()).padStart(2, '0'); setEndDate(`${d}.${m}.${y}`); setEndDatePickerVisible(false); }} onCancel={() => setEndDatePickerVisible(false)} locale="ru" />
+          <DateTimePickerModal isVisible={isTimeFromPickerVisible} mode="time" onConfirm={(date: Date) => { setTimeFrom(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`); setTimeFromPickerVisible(false); }} onCancel={() => setTimeFromPickerVisible(false)} locale="ru" is24Hour />
+          <DateTimePickerModal isVisible={isTimeToPickerVisible} mode="time" onConfirm={(date: Date) => { setTimeTo(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`); setTimeToPickerVisible(false); }} onCancel={() => setTimeToPickerVisible(false)} locale="ru" is24Hour />
+        </View>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  container: { backgroundColor: 'white', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#EEE' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#2C3E50' },
+  container: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 },
+  headerTitle: { fontSize: 18, fontWeight: 'bold' },
   closeButton: { fontSize: 22, color: '#999', padding: 4 },
   form: { padding: 16 },
-  label: { fontSize: 14, fontWeight: '600', color: '#555', marginTop: 8, marginBottom: 4 },
-  input: { borderWidth: 1, borderColor: '#DDD', borderRadius: 8, padding: 10, fontSize: 14, color: '#333' },
-  dateButton: { borderWidth: 1, borderColor: '#DDD', borderRadius: 8, padding: 12, backgroundColor: '#F9F9F9', alignItems: 'center' },
-  dateButtonText: { fontSize: 14, color: '#333' },
+  label: { fontSize: 14, fontWeight: '600', marginTop: 8, marginBottom: 4 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 14 },
+  dateButton: { borderWidth: 1, borderRadius: 8, padding: 12, alignItems: 'center' },
+  dateButtonText: { fontSize: 14 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  timeButton: { flex: 1, borderWidth: 1, borderColor: '#DDD', borderRadius: 8, padding: 12, backgroundColor: '#F9F9F9', alignItems: 'center' },
-  timeSeparator: { fontSize: 16, color: '#555' },
+  timeButton: { flex: 1, borderWidth: 1, borderRadius: 8, padding: 12, alignItems: 'center' },
+  timeSeparator: { fontSize: 16 },
   chipContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#DDD', backgroundColor: '#F9F9F9', marginBottom: 4 },
   chipActive: { backgroundColor: '#4A90D9', borderColor: '#4A90D9' },
@@ -416,19 +419,19 @@ const styles = StyleSheet.create({
   copyButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
   deleteButton: { backgroundColor: '#FFF', padding: 14, borderRadius: 12, alignItems: 'center', marginTop: 4, borderWidth: 1, borderColor: '#E74C3C' },
   deleteButtonText: { color: '#E74C3C', fontSize: 16 },
-  readOnlyRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+  readOnlyRow: { paddingVertical: 12, borderBottomWidth: 1 },
   readOnlyLabel: { fontSize: 13, color: '#999', marginBottom: 4 },
-  readOnlyValue: { fontSize: 15, color: '#2C3E50' },
+  readOnlyValue: { fontSize: 15 },
   colorDot: { width: 10, height: 10, borderRadius: 5, marginRight: 6 },
   pickerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  pickerSheet: { backgroundColor: 'white', borderRadius: 16, width: '85%', padding: 20, maxHeight: '70%' },
-  pickerTitle: { fontSize: 18, fontWeight: 'bold', color: '#2C3E50', marginBottom: 16, textAlign: 'center' },
+  pickerSheet: { borderRadius: 16, width: '85%', padding: 20, maxHeight: '70%' },
+  pickerTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
   pickerItem: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 10, marginBottom: 4 },
   pickerItemActive: { backgroundColor: '#EBF3FC' },
-  pickerItemText: { fontSize: 15, color: '#333' },
-  pickerItemDate: { fontSize: 12, color: '#7F8C8D', marginTop: 2 },
-  copyCalendarSheet: { backgroundColor: 'white', borderRadius: 16, padding: 16, marginHorizontal: 20, maxHeight: '80%' },
-  copyCalendarTitle: { fontSize: 16, fontWeight: 'bold', color: '#2C3E50', textAlign: 'center', marginBottom: 12 },
-  copyHint: { textAlign: 'center', fontSize: 14, color: '#555', marginTop: 8 },
+  pickerItemText: { fontSize: 15 },
+  pickerItemDate: { fontSize: 12, marginTop: 2 },
+  copyCalendarSheet: { borderRadius: 16, padding: 16, marginHorizontal: 20, maxHeight: '80%' },
+  copyCalendarTitle: { fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginBottom: 12 },
+  copyHint: { textAlign: 'center', fontSize: 14, marginTop: 8 },
   cancelCopyText: { textAlign: 'center', color: '#E74C3C', fontSize: 16, marginTop: 12, padding: 8 },
 });
