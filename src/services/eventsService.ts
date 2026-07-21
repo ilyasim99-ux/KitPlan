@@ -125,13 +125,20 @@ export function getUnionEvents(unionId: string): Event[] {
 
 export function getMarkedDates(events: Event[]) {
   const marked: Record<string, any> = {};
+
   events.forEach(event => {
-    const date = event.startDate;
-    if (!marked[date]) {
-      marked[date] = { marked: true, dots: [] };
+    const start = new Date(event.startDate);
+    const end = new Date(event.endDate);
+
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const dateStr = d.toISOString().split('T')[0];
+      if (!marked[dateStr]) {
+        marked[dateStr] = { marked: true, dots: [] };
+      }
+      marked[dateStr].dots.push({ key: event.id, color: event.unionColor });
     }
-    marked[date].dots.push({ key: event.id, color: event.unionColor });
   });
+
   return marked;
 }
 

@@ -1,10 +1,20 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
-import { Calendar } from 'react-native-calendars';
+import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { Calendar, LocaleConfig } from 'react-native-calendars';
 import EventForm from '../../components/EventForm';
 import { useAuth } from '../../contexts/AuthContext';
 import { Event, getMarkedDates } from '../../services/eventsService';
 import { eventsStore } from '../../services/eventsStore';
+
+LocaleConfig.locales['ru'] = {
+  monthNames: ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],
+  monthNamesShort: ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'],
+  dayNames: ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'],
+  dayNamesShort: ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],
+  today: 'Сегодня',
+};
+LocaleConfig.defaultLocale = 'ru';
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return '';
@@ -41,10 +51,21 @@ export default function PlanningScreen() {
   const [showDayEvents, setShowDayEvents] = useState(true);
   const [showUpcoming, setShowUpcoming] = useState(true);
 
+  const params = useLocalSearchParams();
+  const router = useRouter();
+
   useEffect(() => {
     eventsStore.load().then(setEvents);
     return eventsStore.subscribe(setEvents);
   }, []);
+
+  useEffect(() => {
+    if (params.openAdd === 'true') {
+      setEditingEvent(null);
+      setShowForm(true);
+      router.replace('/(tabs)/planning');
+    }
+  }, [params.openAdd]);
 
   const filteredEvents = useMemo(() => {
     let result = events;
@@ -54,20 +75,26 @@ export default function PlanningScreen() {
 
   const markedDates = useMemo(() => getMarkedDates(filteredEvents), [filteredEvents]);
 
+  const sortByDateTime = (a: Event, b: Event) => {
+    const dateCompare = a.startDate.localeCompare(b.startDate);
+    if (dateCompare !== 0) return dateCompare;
+    return (a.timeOfDay || '').localeCompare(b.timeOfDay || '');
+  };
+
   const upcomingEvents = useMemo(() => {
     return filteredEvents
       .filter(e => e.status !== 'cancelled')
-      .sort((a, b) => a.startDate.localeCompare(b.startDate))
+      .sort(sortByDateTime)
       .slice(0, 10);
   }, [filteredEvents]);
 
   const handleDayPress = (day: any) => {
     setSelectedDate(day.dateString);
-    setSelectedEvents(filteredEvents.filter(e => e.startDate === day.dateString));
+    const dayEvents = filteredEvents.filter(e => e.startDate === day.dateString).sort(sortByDateTime);
+    setSelectedEvents(dayEvents);
     setShowDayEvents(true);
   };
 
-  const handleAddEvent = () => { setEditingEvent(null); setShowForm(true); };
   const handleEditEvent = (event: Event) => { setEditingEvent(event); setShowForm(true); };
 
   const handleSaveEvent = (eventData: any) => {
@@ -108,8 +135,18 @@ export default function PlanningScreen() {
   };
 
   const handleCopyEvent = (event: Event, dates: string[]) => {
+    if (dates.length > 10) {
+      Alert.alert('Слишком много дат', 'Можно скопировать не более 10 дат за раз');
+      return;
+    }
     dates.forEach(date => {
-      eventsStore.add({ ...event, id: Date.now().toString() + Math.random().toString(36).substr(2, 9), startDate: date, endDate: date, status: 'planned', actualParticipants: undefined, confirmedAt: undefined, budgetSpent: undefined });
+      eventsStore.add({
+        ...event,
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+        startDate: date, endDate: date,
+        status: 'planned', actualParticipants: undefined,
+        confirmedAt: undefined, budgetSpent: undefined,
+      });
     });
     setShowForm(false); setEditingEvent(null);
   };
@@ -131,33 +168,33 @@ export default function PlanningScreen() {
       )}
 
       <Calendar
-        current={new Date().toISOString().split('T')[0]} minDate={'2020-01-01'} maxDate={`${new Date().getFullYear() + 2}-12-31`}
+        key={isDark ? 'dark' : 'light'}
+        current={new Date().toISOString().split('T')[0]}
+        minDate={'2020-01-01'}
+        maxDate={`${new Date().getFullYear() + 2}-12-31`}
         onDayPress={handleDayPress}
         markedDates={{ ...markedDates, [selectedDate]: { ...(markedDates[selectedDate] || {}), selected: true, selectedColor: '#4A90D9' } }}
         markingType="multi-dot"
         theme={calTheme}
+        enableSwipeMonths
+        firstDay={1}
       />
 
       {selectedEvents.length > 0 && (
         <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
           <TouchableOpacity style={styles.sectionHeader} onPress={() => setShowDayEvents(!showDayEvents)}>
-            <Text style={[styles.sectionTitle, { color: textColor }]}>
-              📅 Мероприятия {selectedDate ? formatDate(selectedDate) : ''}
-            </Text>
+            <Text style={[styles.sectionTitle, { color: textColor }]}>📅 Мероприятия {formatDate(selectedDate)}</Text>
             <Text style={{ color: subTextColor }}>{showDayEvents ? '▲' : '▼'}</Text>
           </TouchableOpacity>
           {showDayEvents && (
             <ScrollView style={styles.dayEventsScroll} nestedScrollEnabled>
               {selectedEvents.map(event => (
-                <TouchableOpacity key={event.id} style={[styles.eventCard, { borderLeftColor: event.unionColor, backgroundColor: isDark ? '#1A1A2E' : '#FAFAFA' }]} onPress={() => handleEditEvent(event)}>
-                  <View style={styles.eventHeader}>
-                    <Text style={[styles.eventTitle, { color: textColor }]}>{event.title}</Text>
-                    <Text style={styles.editHint}>✎</Text>
-                  </View>
-                  {isAdmin && <Text style={{ fontSize: 11, color: subTextColor, marginTop: 1 }}>{event.unionName}</Text>}
+                <TouchableOpacity key={event.id} style={[styles.compactCard, { borderLeftColor: event.unionColor, backgroundColor: isDark ? '#1A1A2E' : '#FAFAFA' }]} onPress={() => handleEditEvent(event)}>
+                  <View style={styles.cardHeader}><Text style={[styles.cardTitle, { color: textColor }]} numberOfLines={1}>{event.title}</Text><Text style={styles.editHint}>✎</Text></View>
+                  {isAdmin && <Text style={{ fontSize: 10, color: subTextColor, marginTop: 1 }}>{event.unionName}</Text>}
                   {event.parentEventTitle && <Text style={styles.eventParent}>В рамках: {event.parentEventTitle}</Text>}
-                  <Text style={[styles.eventDetail, { color: subTextColor }]}>{event.timeOfDay || 'Время не указано'} | {event.location}</Text>
-                  <Text style={[styles.eventDetail, { color: subTextColor }]}>Участников: {event.expectedParticipants}</Text>
+                  <Text style={[styles.cardDetail, { color: subTextColor }]}>{event.timeOfDay || 'Время не указано'} | {event.location}</Text>
+                  <Text style={[styles.cardDetail, { color: subTextColor }]}>Участников: {event.expectedParticipants}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -165,21 +202,18 @@ export default function PlanningScreen() {
         </View>
       )}
 
-      <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
+      <View style={[styles.sectionCard, { backgroundColor: cardBg }, showUpcoming && { flex: 1 }]}>
         <TouchableOpacity style={styles.sectionHeader} onPress={() => setShowUpcoming(!showUpcoming)}>
           <Text style={[styles.sectionTitle, { color: textColor }]}>📋 Ближайшие мероприятия</Text>
           <Text style={{ color: subTextColor }}>{showUpcoming ? '▲' : '▼'}</Text>
         </TouchableOpacity>
         {showUpcoming && (
-          <ScrollView style={styles.upcomingScroll} contentContainerStyle={{ paddingBottom: 70 }} nestedScrollEnabled>
+          <ScrollView style={styles.upcomingScroll} contentContainerStyle={{ paddingBottom: 20 }} nestedScrollEnabled>
             {upcomingEvents.map(event => (
-              <TouchableOpacity key={event.id} style={[styles.upcomingCard, { borderLeftColor: event.unionColor, backgroundColor: isDark ? '#1A1A2E' : '#FAFAFA' }]} onPress={() => handleEditEvent(event)}>
-                <View style={styles.upcomingHeader}>
-                  <Text style={[styles.upcomingEventTitle, { color: textColor }]}>{event.title}</Text>
-                  <Text style={[styles.upcomingDate, { color: subTextColor }]}>{formatDate(event.startDate)}</Text>
-                </View>
+              <TouchableOpacity key={event.id} style={[styles.compactCard, { borderLeftColor: event.unionColor, backgroundColor: isDark ? '#1A1A2E' : '#FAFAFA' }]} onPress={() => handleEditEvent(event)}>
+                <View style={styles.cardHeader}><Text style={[styles.cardTitle, { color: textColor }]} numberOfLines={1}>{event.title}</Text><Text style={[styles.cardDate, { color: subTextColor }]}>{formatDate(event.startDate)}</Text></View>
                 {isAdmin && <Text style={{ fontSize: 10, color: subTextColor, marginTop: 1 }}>{event.unionName}</Text>}
-                <Text style={[styles.upcomingDetail, { color: subTextColor }]}>{event.timeOfDay} | {event.location}</Text>
+                <Text style={[styles.cardDetail, { color: subTextColor }]}>{event.timeOfDay} | {event.location}</Text>
               </TouchableOpacity>
             ))}
             {upcomingEvents.length === 0 && <Text style={styles.upcomingEmpty}>Нет запланированных мероприятий</Text>}
@@ -187,15 +221,11 @@ export default function PlanningScreen() {
         )}
       </View>
 
-      <TouchableOpacity style={styles.addButton} onPress={handleAddEvent}>
-        <Text style={styles.addButtonText}>+ Добавить мероприятие</Text>
-      </TouchableOpacity>
-
       <EventForm
         visible={showForm} onClose={() => { setShowForm(false); setEditingEvent(null); }}
         onSave={handleSaveEvent} onDelete={handleDeleteEvent} onCopy={handleCopyEvent}
         initialDate={selectedDate} editEvent={editingEvent}
-        existingEvents={events.filter(e => e.unionId === user?.id)}
+        existingEvents={events}
         currentUserId={user?.id} isAdmin={isAdmin} allEvents={events}
       />
     </View>
@@ -213,19 +243,13 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12 },
   sectionTitle: { fontWeight: 'bold', fontSize: 14 },
   dayEventsScroll: { maxHeight: 200, paddingHorizontal: 12 },
-  upcomingScroll: { maxHeight: 300, paddingHorizontal: 12 },
-  eventCard: { borderLeftWidth: 3, paddingLeft: 10, paddingRight: 12, paddingVertical: 8, marginBottom: 8, borderRadius: 6 },
-  eventHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  eventTitle: { fontWeight: '600', fontSize: 14, flex: 1 },
-  editHint: { fontSize: 16, color: '#4A90D9', paddingLeft: 8 },
+  upcomingScroll: { flex: 1, paddingHorizontal: 12 },
+  compactCard: { borderLeftWidth: 3, paddingLeft: 10, paddingRight: 12, paddingVertical: 8, marginBottom: 8, borderRadius: 6 },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardTitle: { fontWeight: '600', fontSize: 13, flex: 1 },
+  editHint: { fontSize: 14, color: '#4A90D9', paddingLeft: 8 },
+  cardDate: { fontSize: 11 },
+  cardDetail: { fontSize: 11, marginTop: 2 },
   eventParent: { fontSize: 11, color: '#4A90D9', marginTop: 1, marginBottom: 2 },
-  eventDetail: { fontSize: 12, marginTop: 2 },
-  upcomingCard: { borderLeftWidth: 3, paddingLeft: 10, paddingRight: 12, paddingVertical: 8, marginBottom: 8, borderRadius: 6 },
-  upcomingHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  upcomingEventTitle: { fontWeight: '600', fontSize: 13, flex: 1 },
-  upcomingDate: { fontSize: 11 },
-  upcomingDetail: { fontSize: 11, marginTop: 2 },
-  upcomingEmpty: { textAlign: 'center', color: '#999', fontSize: 13, marginTop: 8 },
-  addButton: { position: 'absolute', bottom: 15, left: 25, right: 25, backgroundColor: 'rgba(74, 144, 217, 0.95)', padding: 14, borderRadius: 12, alignItems: 'center', elevation: 4 },
-  addButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
+  upcomingEmpty: { textAlign: 'center', color: '#999', fontSize: 13, marginTop: 20 },
 });
