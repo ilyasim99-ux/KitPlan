@@ -82,8 +82,9 @@ export default function PlanningScreen() {
   };
 
   const upcomingEvents = useMemo(() => {
+    const today = new Date().toISOString().split('T')[0];
     return filteredEvents
-      .filter(e => e.status !== 'cancelled')
+      .filter(e => e.status !== 'cancelled' && e.startDate >= today)
       .sort(sortByDateTime)
       .slice(0, 10);
   }, [filteredEvents]);

@@ -21,9 +21,16 @@ export const api = {
     try {
       const { data, error } = await supabase.from('events').select('*').order('start_date', { ascending: false });
       if (error) throw error;
-      if (!Array.isArray(data)) throw new Error('Invalid response');
+      if (!data) return [];
+      if (!Array.isArray(data)) {
+        console.log('getEvents: неожиданный формат данных:', data);
+        return [];
+      }
       return data.map(formatEvent);
-    } catch (e) { console.log('Ошибка загрузки:', e); return []; }
+    } catch (e) {
+      console.log('Ошибка загрузки:', e);
+      throw e;
+    }
   },
 
   createEvent: async (event: any) => {

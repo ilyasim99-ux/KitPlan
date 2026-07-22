@@ -78,7 +78,7 @@ function getTypeLabel(type: string): string {
 const MAX_CUSTOM_DESC_LENGTH = 500;
 const MAX_LOCATION_LENGTH = 100;
 const MAX_PARTICIPANTS = 999999;
-const MAX_BUDGET = 999999999999;
+const MAX_BUDGET = 10000000;
 
 export default function EventForm({
   visible, onClose, onSave, onDelete, onCopy,
@@ -126,13 +126,27 @@ export default function EventForm({
   const selectedParent = availableParents.find(e => e.id === parentEventId);
   const selectedUnion = ALL_UNIONS.find(u => u.id === effectiveUnionId);
   
-  // ИСПРАВЛЕНО: приоритет цветов — selectedUnion (для админа) → editEvent (при редактировании) → userColor (для обычного пользователя) → '#000'
   const unionColor = selectedUnion?.color || editEvent?.unionColor || userColor || '#000';
 
-  console.log('🟡 EventForm userColor prop:', userColor);
-  console.log('🟡 effectiveUnionId:', effectiveUnionId);
-  console.log('🟡 selectedUnion:', selectedUnion);
-  console.log('🟡 unionColor:', unionColor);
+  const handleBudgetPlannedChange = (text: string) => {
+    const cleaned = text.replace(/[^0-9]/g, '');
+    const num = parseInt(cleaned) || 0;
+    if (num > MAX_BUDGET) {
+      setBudgetPlanned(String(MAX_BUDGET));
+    } else {
+      setBudgetPlanned(cleaned);
+    }
+  };
+
+  const handleBudgetSpentChange = (text: string) => {
+    const cleaned = text.replace(/[^0-9]/g, '');
+    const num = parseInt(cleaned) || 0;
+    if (num > MAX_BUDGET) {
+      setBudgetSpent(String(MAX_BUDGET));
+    } else {
+      setBudgetSpent(cleaned);
+    }
+  };
 
   useEffect(() => {
     if (editEvent) {
@@ -205,12 +219,7 @@ export default function EventForm({
     if (budgetSpent && parseFloat(budgetSpent) > MAX_BUDGET) { Alert.alert('Ошибка', `Бюджет не должен превышать ${MAX_BUDGET.toLocaleString()} ₽`); return; }
     if (checkConflict()) { Alert.alert('Конфликт', 'На эту дату, время и место уже запланировано мероприятие.'); return; }
 
-    // ИСПРАВЛЕНО: используем unionColor вместо selectedUnion?.color || editEvent?.unionColor || '#000'
     const finalUnionColor = parentEventId && selectedParent ? selectedParent.unionColor : unionColor;
-    
-    console.log('🔴 handleSave finalUnionColor:', finalUnionColor);
-    console.log('🔴 parentEventId:', parentEventId);
-    console.log('🔴 selectedParent?.unionColor:', selectedParent?.unionColor);
     
     onSave({
       id: editEvent?.id, unionId: effectiveUnionId, unionName: selectedUnion?.name || editEvent?.unionName || '',
@@ -262,8 +271,8 @@ export default function EventForm({
               <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Место:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.location}</Text></View>
               <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Участников:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.expectedParticipants}</Text></View>
               <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Тип участников:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{AUDIENCES.find(a => a.key === editEvent.audience)?.label}</Text></View>
-              {isAdmin && editEvent.budgetPlanned != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет план:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetPlanned} ₽</Text></View>}
-              {isAdmin && editEvent.budgetSpent != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет факт:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetSpent} ₽</Text></View>}
+              {isAdmin && editEvent.budgetPlanned != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет план:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetPlanned.toLocaleString()} ₽</Text></View>}
+              {isAdmin && editEvent.budgetSpent != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет факт:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetSpent.toLocaleString()} ₽</Text></View>}
             </KeyboardAwareScrollView>
           </View>
         </View>
@@ -347,11 +356,11 @@ export default function EventForm({
             {isAdmin && (
               <>
                 <Text style={[styles.label, { color: theme.subTextColor }]}>Бюджет плановый (₽)</Text>
-                <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="0" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetPlanned} onChangeText={setBudgetPlanned} maxLength={12} />
+                <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="0" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetPlanned} onChangeText={handleBudgetPlannedChange} maxLength={8} />
                 {isCompleted && (
                   <>
                     <Text style={[styles.label, { color: theme.subTextColor }]}>Бюджет фактический (₽)</Text>
-                    <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Сумма" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetSpent} onChangeText={setBudgetSpent} maxLength={12} />
+                    <TextInput style={[styles.input, { borderColor: theme.inputBorder, backgroundColor: theme.inputBg, color: theme.textColor }]} placeholder="Сумма" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={budgetSpent} onChangeText={handleBudgetSpentChange} maxLength={8} />
                   </>
                 )}
               </>

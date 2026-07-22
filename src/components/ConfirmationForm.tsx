@@ -29,6 +29,8 @@ const AUDIENCES: Record<string, string> = {
   all_students: 'Студенты НИЯУ МИФИ и других вузов',
 };
 
+const MAX_PARTICIPANTS = 10000;
+
 function formatDate(dateStr: string): string {
   if (!dateStr || dateStr.length < 10) return '';
   const [y, m, d] = dateStr.split('-');
@@ -49,6 +51,33 @@ export default function ConfirmationForm({
   const diff = actual - expected;
   const participantsColor = actual > 0 ? (actual >= expected ? '#27AE60' : '#E74C3C') : '#999';
   const bottomPadding = Math.max(insets.bottom + 10, 20);
+
+  const handleParticipantsChange = (text: string) => {
+    // Удаляем всё, кроме цифр
+    const cleaned = text.replace(/[^0-9]/g, '');
+    // Ограничиваем 4 символами
+    const limited = cleaned.slice(0, 4);
+    // Проверяем, не превышает ли 10000
+    const num = parseInt(limited) || 0;
+    if (num > MAX_PARTICIPANTS) {
+      setActualParticipants(String(MAX_PARTICIPANTS));
+    } else {
+      setActualParticipants(limited);
+    }
+  };
+
+  const handleConfirm = () => {
+    const num = parseInt(actualParticipants) || 0;
+    if (num <= 0) {
+      Alert.alert('Ошибка', 'Укажите количество участников');
+      return;
+    }
+    if (num > MAX_PARTICIPANTS) {
+      Alert.alert('Ошибка', `Максимальное число участников: ${MAX_PARTICIPANTS}`);
+      return;
+    }
+    onConfirm(event.id, num);
+  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
@@ -85,7 +114,15 @@ export default function ConfirmationForm({
             ) : (
               <>
                 <Text style={[styles.label, { color: theme.subTextColor }]}>Фактическое число участников *</Text>
-                <TextInput style={[styles.input, { borderColor: theme.inputBorder, color: theme.textColor }]} placeholder="Введите число" placeholderTextColor={theme.subTextColor} keyboardType="numeric" value={actualParticipants} onChangeText={setActualParticipants} />
+                <TextInput 
+                  style={[styles.input, { borderColor: theme.inputBorder, color: theme.textColor }]} 
+                  placeholder="Введите число" 
+                  placeholderTextColor={theme.subTextColor} 
+                  keyboardType="numeric" 
+                  value={actualParticipants} 
+                  onChangeText={handleParticipantsChange}
+                  maxLength={4}
+                />
                 {actual > 0 && <Text style={[styles.diffText, { color: participantsColor }]}>{actual >= expected ? `+${diff} (больше ожидаемого)` : `${diff} (меньше ожидаемого)`}</Text>}
               </>
             )}
@@ -96,13 +133,13 @@ export default function ConfirmationForm({
 
             {!readOnly && !adminMode && (
               <>
-                <TouchableOpacity style={styles.confirmButton} onPress={() => { if (!actualParticipants || parseInt(actualParticipants) <= 0) { Alert.alert('Ошибка', 'Укажите количество участников'); return; } onConfirm(event.id, parseInt(actualParticipants)); }}><Text style={styles.confirmButtonText}>✅ Подтвердить проведение</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.confirmButton} onPress={handleConfirm}><Text style={styles.confirmButtonText}>✅ Подтвердить проведение</Text></TouchableOpacity>
                 <TouchableOpacity style={styles.cancelButton} onPress={() => { Alert.alert('Отклонить', 'Вы уверены?', [{ text: 'Нет', style: 'cancel' }, { text: 'Да, отклонить', style: 'destructive', onPress: () => onCancel(event.id) }]); }}><Text style={styles.cancelButtonText}>❌ Мероприятие не состоялось</Text></TouchableOpacity>
               </>
             )}
             {!readOnly && adminMode && (
               <>
-                <TouchableOpacity style={styles.confirmButton} onPress={() => { if (!actualParticipants || parseInt(actualParticipants) <= 0) { Alert.alert('Ошибка', 'Укажите количество участников'); return; } onConfirm(event.id, parseInt(actualParticipants)); }}><Text style={styles.confirmButtonText}>✅ Подтвердить</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.confirmButton} onPress={handleConfirm}><Text style={styles.confirmButtonText}>✅ Подтвердить</Text></TouchableOpacity>
                 <TouchableOpacity style={styles.cancelButton} onPress={() => { Alert.alert('Отклонить', 'Вы уверены?', [{ text: 'Нет', style: 'cancel' }, { text: 'Да, отклонить', style: 'destructive', onPress: () => onCancel(event.id) }]); }}><Text style={styles.cancelButtonText}>❌ Отклонить</Text></TouchableOpacity>
                 {onEditRequest && <TouchableOpacity style={[styles.adminActionBtn, { backgroundColor: '#4A90D9' }]} onPress={() => { onClose(); onEditRequest(event); }}><Text style={styles.adminActionText}>✏️ Редактировать мероприятие</Text></TouchableOpacity>}
               </>

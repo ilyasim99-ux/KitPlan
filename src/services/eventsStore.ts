@@ -1,7 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from './api';
 import { Event, MOCK_EVENTS } from './eventsService';
 
 type Listener = (events: Event[]) => void;
+const CACHE_KEY = '@kitplan_events_cache';
+const CACHE_TIMESTAMP_KEY = '@kitplan_events_cache_timestamp';
+const CACHE_DURATION = 5 * 60 * 1000; // 5 минут кэш считается актуальным
 
 class EventsStore {
   private events: Event[] = [];
@@ -15,34 +19,46 @@ class EventsStore {
   }
 
   async load(): Promise<Event[]> {
-  try {
-    const serverEvents = await api.getEvents();
-    this.events = serverEvents;
-    this.loaded = true;
-    this.notify();
-    return [...this.events];
-  } catch (e) {
-    console.log('Ошибка загрузки с сервера:', e);
-    if (!this.loaded) {
-      console.log('Первая загрузка — используем моки');
-      this.events = [...MOCK_EVENTS];
-    } else {
-      console.log('Оставляем текущие данные');
+    // 1. Сначала загружаем из кэша (мгновенно)
+    const cachedEvents = await this.loadFromCache();
+    if (cachedEvents && cachedEvents.length > 0) {
+      this.events = cachedEvents;
+      this.loaded = true;
+      this.notify(); // Показываем кэш сразу
     }
+
+    // 2. Потом пытаемся загрузить с сервера (в фоне)
+    try {
+      const serverEvents = await api.getEvents();
+      if (serverEvents && serverEvents.length > 0) {
+        this.events = serverEvents;
+        await this.saveToCache(serverEvents); // Обновляем кэш
+      }
+    } catch (e) {
+      console.log('Ошибка загрузки с сервера:', e);
+      // Если кэш пустой и сервер недоступен — используем моки
+      if (!this.events || this.events.length === 0) {
+        if (!this.loaded) {
+          console.log('Первая загрузка — используем моки');
+          this.events = [...MOCK_EVENTS];
+        }
+      }
+    }
+
     this.loaded = true;
     this.notify();
     return [...this.events];
   }
-}
 
   getAll(): Event[] { return [...this.events]; }
 
   async add(event: Event): Promise<void> {
-    // 1. Сразу добавляем локально — мгновенное отображение
+    // 1. Сразу добавляем локально
     this.events = [...this.events, event];
     this.notify();
+    await this.saveToCache(this.events); // Сохраняем в кэш
 
-    // 2. В фоне отправляем в Supabase
+    // 2. В фоне отправляем на сервер
     try {
       const created = await api.createEvent({
         title: event.title, type: event.type,
@@ -64,8 +80,9 @@ class EventsStore {
       const index = this.events.findIndex(e => e.id === event.id);
       if (index !== -1) {
         this.events = [...this.events.slice(0, index), created, ...this.events.slice(index + 1)];
+        await this.saveToCache(this.events);
+        this.notify();
       }
-      this.notify();
     } catch (e) {
       console.log('Ошибка создания:', e);
     }
@@ -75,8 +92,9 @@ class EventsStore {
     // 1. Сразу обновляем локально
     this.events = this.events.map(e => e.id === eventId ? { ...e, ...updates } : e);
     this.notify();
+    await this.saveToCache(this.events); // Сохраняем в кэш
 
-    // 2. В фоне отправляем в Supabase
+    // 2. В фоне отправляем на сервер
     try {
       const updated = await api.updateEvent(eventId, {
         title: updates.title, type: updates.type,
@@ -93,6 +111,7 @@ class EventsStore {
         unionColor: updates.unionColor,
       });
       this.events = this.events.map(e => e.id === eventId ? updated : e);
+      await this.saveToCache(this.events);
       this.notify();
     } catch (e) {
       console.log('Ошибка обновления:', e);
@@ -103,8 +122,9 @@ class EventsStore {
     // 1. Сразу удаляем локально
     this.events = this.events.filter(e => e.id !== eventId);
     this.notify();
+    await this.saveToCache(this.events); // Сохраняем в кэш
 
-    // 2. В фоне удаляем из Supabase
+    // 2. В фоне удаляем с сервера
     try {
       await api.deleteEvent(eventId);
     } catch (e) {
@@ -113,15 +133,15 @@ class EventsStore {
   }
 
   confirm(eventId: string, actualParticipants: number): void {
-    // 1. Сразу обновляем локально
     this.events = this.events.map(e => e.id === eventId ? {
       ...e, status: 'confirmed' as const, actualParticipants, confirmedAt: new Date().toISOString()
     } : e);
     this.notify();
+    this.saveToCache(this.events);
 
-    // 2. В фоне отправляем в Supabase
     api.confirmEvent(eventId, actualParticipants).then(updated => {
       this.events = this.events.map(e => e.id === eventId ? updated : e);
+      this.saveToCache(this.events);
       this.notify();
     }).catch((e) => {
       console.log('Ошибка подтверждения:', e);
@@ -129,13 +149,13 @@ class EventsStore {
   }
 
   cancel(eventId: string): void {
-    // 1. Сразу обновляем локально
     this.events = this.events.map(e => e.id === eventId ? { ...e, status: 'cancelled' as const } : e);
     this.notify();
+    this.saveToCache(this.events);
 
-    // 2. В фоне отправляем в Supabase
     api.cancelEvent(eventId).then(updated => {
       this.events = this.events.map(e => e.id === eventId ? updated : e);
+      this.saveToCache(this.events);
       this.notify();
     }).catch((e) => {
       console.log('Ошибка отмены:', e);
@@ -178,6 +198,39 @@ class EventsStore {
     let result = this.events.filter(e => e.status === 'cancelled');
     if (unionId) result = result.filter(e => e.unionId === unionId);
     return result;
+  }
+
+  // ====== Приватные методы для кэша ======
+  
+  private async loadFromCache(): Promise<Event[] | null> {
+    try {
+      const timestampStr = await AsyncStorage.getItem(CACHE_TIMESTAMP_KEY);
+      const cachedStr = await AsyncStorage.getItem(CACHE_KEY);
+      
+      if (!cachedStr) return null;
+      
+      // Проверяем, не устарел ли кэш
+      if (timestampStr) {
+        const timestamp = parseInt(timestampStr);
+        if (Date.now() - timestamp > CACHE_DURATION) {
+          console.log('Кэш устарел');
+        }
+      }
+      
+      return JSON.parse(cachedStr);
+    } catch (e) {
+      console.log('Ошибка загрузки из кэша:', e);
+      return null;
+    }
+  }
+
+  private async saveToCache(events: Event[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(events));
+      await AsyncStorage.setItem(CACHE_TIMESTAMP_KEY, Date.now().toString());
+    } catch (e) {
+      console.log('Ошибка сохранения в кэш:', e);
+    }
   }
 
   private notify(): void {
