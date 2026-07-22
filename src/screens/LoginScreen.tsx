@@ -15,18 +15,19 @@ interface Union {
   id: string;
   name: string;
   color: string;
+  email: string;
 }
 
 interface Props {
-  onLogin: (name: string, password: string) => Promise<void>;
+  onLogin: (email: string, password: string) => Promise<void>;
 }
 
 const UNIONS: Union[] = [
-  { id: '1', name: 'Театральная студия "Маска"', color: '#E74C3C' },
-  { id: '2', name: 'Хор "Гармония"', color: '#3498DB' },
-  { id: '3', name: 'Танцевальный коллектив "Ритм"', color: '#2ECC71' },
-  { id: '4', name: 'Инструментальный ансамбль', color: '#F39C12' },
-  { id: '5', name: 'Команда КВН', color: '#9B59B6' },
+  { id: '1', name: 'Театральная студия "Маска"', color: '#E74C3C', email: 'teatr@kitplan.ru' },
+  { id: '2', name: 'Хор "Гармония"', color: '#3498DB', email: 'choir@kitplan.ru' },
+  { id: '3', name: 'Танцевальный коллектив "Ритм"', color: '#2ECC71', email: 'dance@kitplan.ru' },
+  { id: '4', name: 'Инструментальный ансамбль', color: '#F39C12', email: 'music@kitplan.ru' },
+  { id: '5', name: 'Команда КВН', color: '#9B59B6', email: 'kvn@kitplan.ru' },
 ];
 
 export default function LoginScreen({ onLogin }: Props) {
@@ -56,7 +57,7 @@ export default function LoginScreen({ onLogin }: Props) {
     if (!selectedUnion) return;
     setLoading(true);
     try {
-      await onLogin(selectedUnion.name, unionPassword);
+      await onLogin(selectedUnion.email, unionPassword);
     } catch (e: any) {
       Alert.alert('Ошибка', e.message || 'Неверный пароль');
     }
@@ -67,7 +68,7 @@ export default function LoginScreen({ onLogin }: Props) {
   const handleAdminLogin = async () => {
     setLoading(true);
     try {
-      await onLogin('Администратор', adminCode);
+      await onLogin('admin@kitplan.ru', adminCode);
     } catch (e: any) {
       Alert.alert('Ошибка', e.message || 'Неверный код');
     }
@@ -129,7 +130,7 @@ export default function LoginScreen({ onLogin }: Props) {
             <View style={styles.passwordContainer}>
               <TextInput
                 style={[styles.passwordInput, { color: textColor }]}
-                placeholder="Введите код доступа"
+                placeholder="Введите пароль"
                 placeholderTextColor={subTextColor}
                 secureTextEntry={!showAdminPassword}
                 value={adminCode}

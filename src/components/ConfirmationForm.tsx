@@ -90,8 +90,8 @@ export default function ConfirmationForm({
               </>
             )}
 
-            {(adminMode || event.budgetPlanned != null) && <View style={[styles.infoRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.infoLabel}>💰 Бюджет план:</Text><Text style={[styles.infoValue, { color: theme.textColor }]}>{event.budgetPlanned != null ? `${event.budgetPlanned} ₽` : '0 ₽'}</Text></View>}
-            {(adminMode || event.budgetSpent != null) && <View style={[styles.infoRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.infoLabel}>💸 Бюджет факт:</Text><Text style={[styles.infoValue, { color: theme.textColor }]}>{event.budgetSpent != null ? `${event.budgetSpent} ₽` : '—'}</Text></View>}
+            {adminMode && event.budgetPlanned != null && <View style={[styles.infoRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.infoLabel}>💰 Бюджет план:</Text><Text style={[styles.infoValue, { color: theme.textColor }]}>{event.budgetPlanned} ₽</Text></View>}
+            {adminMode && event.budgetSpent != null && <View style={[styles.infoRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.infoLabel}>💸 Бюджет факт:</Text><Text style={[styles.infoValue, { color: theme.textColor }]}>{event.budgetSpent} ₽</Text></View>}
             {event.confirmedAt && <View style={[styles.infoRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.infoLabel}>Подтверждено:</Text><Text style={[styles.infoValue, { color: theme.textColor }]}>{new Date(event.confirmedAt).toLocaleString('ru-RU')}</Text></View>}
 
             {!readOnly && !adminMode && (

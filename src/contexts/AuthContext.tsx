@@ -12,7 +12,7 @@ interface User {
 
 interface AuthContextType {
   user: User | null;
-  login: (name: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   loading: boolean;
 }
@@ -44,18 +44,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(false);
   };
 
-  const login = async (name: string, password: string) => {
-    const result = await api.login(name, password);
-    await api.setToken(result.token);
+  const login = async (email: string, password: string) => {
+    const result = await api.login(email, password);
     const userData = result.user;
     await AsyncStorage.setItem('currentUser', JSON.stringify(userData));
     setUser(userData);
   };
 
   const logout = async () => {
-    await api.clearToken();
-    await AsyncStorage.removeItem('currentUser');
+    AsyncStorage.removeItem('currentUser');
     setUser(null);
+    api.logout().catch(() => {}); // в фоне, не ждём
   };
 
   if (loading) {

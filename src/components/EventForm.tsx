@@ -247,8 +247,8 @@ export default function EventForm({
               <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Место:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.location}</Text></View>
               <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Участников:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.expectedParticipants}</Text></View>
               <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Тип участников:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{AUDIENCES.find(a => a.key === editEvent.audience)?.label}</Text></View>
-              {editEvent.budgetPlanned != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет план:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetPlanned} ₽</Text></View>}
-              {editEvent.budgetSpent != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет факт:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetSpent} ₽</Text></View>}
+              {isAdmin && editEvent.budgetPlanned != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет план:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetPlanned} ₽</Text></View>}
+              {isAdmin && editEvent.budgetSpent != null && <View style={[styles.readOnlyRow, { borderBottomColor: theme.borderColor }]}><Text style={styles.readOnlyLabel}>Бюджет факт:</Text><Text style={[styles.readOnlyValue, { color: theme.textColor }]}>{editEvent.budgetSpent} ₽</Text></View>}
             </KeyboardAwareScrollView>
           </View>
         </View>

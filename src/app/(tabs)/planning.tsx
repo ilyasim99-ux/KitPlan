@@ -90,7 +90,9 @@ export default function PlanningScreen() {
 
   const handleDayPress = (day: any) => {
     setSelectedDate(day.dateString);
-    const dayEvents = filteredEvents.filter(e => e.startDate === day.dateString).sort(sortByDateTime);
+    const dayEvents = filteredEvents.filter(e => 
+      e.startDate <= day.dateString && e.endDate >= day.dateString
+    ).sort(sortByDateTime);
     setSelectedEvents(dayEvents);
     setShowDayEvents(true);
   };
