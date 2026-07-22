@@ -3,19 +3,16 @@ import { supabase } from './supabase';
 export const api = {
   login: async (name: string, password: string) => {
     const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('name', name)
-      .eq('password', password)
-      .single();
+      .rpc('check_password', { p_name: name, p_password: password });
 
-    if (error || !data) throw new Error('Неверный логин или пароль');
+    if (error) throw new Error('Ошибка сервера');
+    if (!data || data.length === 0) throw new Error('Неверный логин или пароль');
 
     const user = {
-      id: String(data.id),
-      name: data.name,
-      color: data.color,
-      role: data.role,
+      id: String(data[0].id),
+      name: data[0].name,
+      color: data[0].color,
+      role: data[0].role,
     };
 
     const token = 'token_' + user.id + '_' + user.role;
@@ -29,6 +26,8 @@ export const api = {
         .select('*')
         .order('start_date', { ascending: false });
 
+      console.log('Supabase response:', JSON.stringify(data?.length), error);
+    
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error('Invalid response');
       return data.map(formatEvent);

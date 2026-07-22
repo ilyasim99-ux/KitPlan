@@ -15,7 +15,6 @@ interface Union {
   id: string;
   name: string;
   color: string;
-  password: string;
 }
 
 interface Props {
@@ -23,14 +22,12 @@ interface Props {
 }
 
 const UNIONS: Union[] = [
-  { id: '1', name: 'Театральная студия "Маска"', color: '#E74C3C', password: '1234' },
-  { id: '2', name: 'Хор "Гармония"', color: '#3498DB', password: '2345' },
-  { id: '3', name: 'Танцевальный коллектив "Ритм"', color: '#2ECC71', password: '3456' },
-  { id: '4', name: 'Инструментальный ансамбль', color: '#F39C12', password: '4567' },
-  { id: '5', name: 'Команда КВН', color: '#9B59B6', password: '5678' },
+  { id: '1', name: 'Театральная студия "Маска"', color: '#E74C3C' },
+  { id: '2', name: 'Хор "Гармония"', color: '#3498DB' },
+  { id: '3', name: 'Танцевальный коллектив "Ритм"', color: '#2ECC71' },
+  { id: '4', name: 'Инструментальный ансамбль', color: '#F39C12' },
+  { id: '5', name: 'Команда КВН', color: '#9B59B6' },
 ];
-
-const ADMIN_SECRET = 'kit2024';
 
 export default function LoginScreen({ onLogin }: Props) {
   const colorScheme = useColorScheme();

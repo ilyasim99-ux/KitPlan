@@ -33,17 +33,18 @@ class EventsStore {
   getAll(): Event[] { return [...this.events]; }
 
   async add(event: Event): Promise<void> {
+    // 1. Сразу добавляем локально — мгновенное отображение
+    this.events = [...this.events, event];
+    this.notify();
+
+    // 2. В фоне отправляем в Supabase
     try {
       const created = await api.createEvent({
-        title: event.title,
-        type: event.type,
+        title: event.title, type: event.type,
         customDescription: event.customDescription,
-        startDate: event.startDate,
-        endDate: event.endDate,
-        level: event.level,
-        format: event.format,
-        timeOfDay: event.timeOfDay,
-        location: event.location,
+        startDate: event.startDate, endDate: event.endDate,
+        level: event.level, format: event.format,
+        timeOfDay: event.timeOfDay, location: event.location,
         expectedParticipants: event.expectedParticipants,
         audience: event.audience,
         parentEventId: event.parentEventId,
@@ -54,27 +55,30 @@ class EventsStore {
         unionName: event.unionName,
         unionColor: event.unionColor,
       });
-      this.events.push(created);
+      // Заменяем локальную копию на серверную
+      const index = this.events.findIndex(e => e.id === event.id);
+      if (index !== -1) {
+        this.events = [...this.events.slice(0, index), created, ...this.events.slice(index + 1)];
+      }
       this.notify();
     } catch (e) {
       console.log('Ошибка создания:', e);
-      this.events.push(event);
-      this.notify();
     }
   }
 
   async update(eventId: string, updates: Partial<Event>): Promise<void> {
+    // 1. Сразу обновляем локально
+    this.events = this.events.map(e => e.id === eventId ? { ...e, ...updates } : e);
+    this.notify();
+
+    // 2. В фоне отправляем в Supabase
     try {
       const updated = await api.updateEvent(eventId, {
-        title: updates.title,
-        type: updates.type,
+        title: updates.title, type: updates.type,
         customDescription: updates.customDescription,
-        startDate: updates.startDate,
-        endDate: updates.endDate,
-        level: updates.level,
-        format: updates.format,
-        timeOfDay: updates.timeOfDay,
-        location: updates.location,
+        startDate: updates.startDate, endDate: updates.endDate,
+        level: updates.level, format: updates.format,
+        timeOfDay: updates.timeOfDay, location: updates.location,
         expectedParticipants: updates.expectedParticipants,
         audience: updates.audience,
         parentEventId: updates.parentEventId,
@@ -87,36 +91,49 @@ class EventsStore {
       this.notify();
     } catch (e) {
       console.log('Ошибка обновления:', e);
-      this.events = this.events.map(e => e.id === eventId ? { ...e, ...updates } : e);
-      this.notify();
     }
   }
 
   async remove(eventId: string): Promise<void> {
+    // 1. Сразу удаляем локально
+    this.events = this.events.filter(e => e.id !== eventId);
+    this.notify();
+
+    // 2. В фоне удаляем из Supabase
     try {
       await api.deleteEvent(eventId);
     } catch (e) {
       console.log('Ошибка удаления:', e);
     }
-    this.events = this.events.filter(e => e.id !== eventId);
-    this.notify();
   }
 
   confirm(eventId: string, actualParticipants: number): void {
+    // 1. Сразу обновляем локально
+    this.events = this.events.map(e => e.id === eventId ? {
+      ...e, status: 'confirmed' as const, actualParticipants, confirmedAt: new Date().toISOString()
+    } : e);
+    this.notify();
+
+    // 2. В фоне отправляем в Supabase
     api.confirmEvent(eventId, actualParticipants).then(updated => {
       this.events = this.events.map(e => e.id === eventId ? updated : e);
       this.notify();
-    }).catch(() => {
-      this.update(eventId, { status: 'confirmed', actualParticipants, confirmedAt: new Date().toISOString() });
+    }).catch((e) => {
+      console.log('Ошибка подтверждения:', e);
     });
   }
 
   cancel(eventId: string): void {
+    // 1. Сразу обновляем локально
+    this.events = this.events.map(e => e.id === eventId ? { ...e, status: 'cancelled' as const } : e);
+    this.notify();
+
+    // 2. В фоне отправляем в Supabase
     api.cancelEvent(eventId).then(updated => {
       this.events = this.events.map(e => e.id === eventId ? updated : e);
       this.notify();
-    }).catch(() => {
-      this.update(eventId, { status: 'cancelled' });
+    }).catch((e) => {
+      console.log('Ошибка отмены:', e);
     });
   }
 
