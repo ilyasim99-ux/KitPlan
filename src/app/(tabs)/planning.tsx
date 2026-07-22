@@ -100,9 +100,23 @@ export default function PlanningScreen() {
   const handleEditEvent = (event: Event) => { setEditingEvent(event); setShowForm(true); };
 
   const handleSaveEvent = (eventData: any) => {
+    if (!eventData) {
+      console.error('handleSaveEvent: eventData is null or undefined');
+      return;
+    }
+
     const MAX_PER_DAY = 2;
     const unionId = eventData.unionId || user?.id;
-    const sameDayCount = events.filter(e => e.startDate === eventData.startDate && e.unionId === unionId && e.id !== eventData.id).length;
+    
+    console.log('🟣 handleSaveEvent user?.color:', user?.color);
+    console.log('🟣 handleSaveEvent eventData.unionColor:', eventData.unionColor);
+    
+    const sameDayCount = events.filter(e => 
+      e.startDate === eventData.startDate && 
+      e.unionId === unionId && 
+      e.id !== eventData.id
+    ).length;
+    
     if (!eventData.id && sameDayCount >= MAX_PER_DAY) {
       Alert.alert('Ограничение', `Нельзя создать более ${MAX_PER_DAY} мероприятий от одного объединения на одну дату.`);
       return;
@@ -112,7 +126,9 @@ export default function PlanningScreen() {
       rehearsal: 'Репетиция', lesson: 'Занятие', meeting: 'Встреча',
       concert: 'Концерт', contest: 'Конкурс', custom: eventData.customDescription || 'Свой формат',
     };
+    
     if (eventData.id) {
+      // Редактирование
       const parentEvent = eventData.parentEventId ? events.find(e => e.id === eventData.parentEventId) : null;
       eventsStore.update(eventData.id, {
         title: typeLabels[eventData.type] || eventData.type, type: eventData.type,
@@ -125,12 +141,21 @@ export default function PlanningScreen() {
         budgetPlanned: eventData.budgetPlanned, budgetSpent: eventData.budgetSpent,
       });
     } else {
+      // Создание нового
       const parentEvent = eventData.parentEventId ? events.find(e => e.id === eventData.parentEventId) : null;
+      const newEventColor = parentEvent 
+        ? parentEvent.unionColor 
+        : (eventData.unionColor && eventData.unionColor !== '#000' 
+            ? eventData.unionColor 
+            : (user?.color || '#E74C3C'));
+      
+      console.log('🟣 newEventColor:', newEventColor);
+      
       eventsStore.add({
         id: Date.now().toString(),
-        unionId: eventData.unionId || user?.id || '',
+        unionId: unionId || '',
         unionName: eventData.unionName || user?.name || '',
-        unionColor: parentEvent ? parentEvent.unionColor : (eventData.unionColor || user?.color || '#000'),
+        unionColor: newEventColor,
         title: typeLabels[eventData.type] || eventData.type, type: eventData.type,
         customDescription: eventData.customDescription, startDate: eventData.startDate,
         endDate: eventData.endDate, level: eventData.level, format: eventData.format,
@@ -237,6 +262,7 @@ export default function PlanningScreen() {
         initialDate={selectedDate} editEvent={editingEvent}
         existingEvents={events}
         currentUserId={user?.id} isAdmin={isAdmin} allEvents={events}
+        userColor={user?.color || '#E74C3C'}
       />
     </View>
   );

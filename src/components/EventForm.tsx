@@ -20,6 +20,7 @@ interface EventFormProps {
   onDelete?: (eventId: string) => void;
   onCopy?: (event: Event, dates: string[]) => void;
   initialDate?: string;
+  userColor?: string;
   editEvent?: Event | null;
   existingEvents: Event[];
   currentUserId?: string;
@@ -82,7 +83,7 @@ const MAX_BUDGET = 999999999999;
 export default function EventForm({
   visible, onClose, onSave, onDelete, onCopy,
   initialDate, editEvent, existingEvents,
-  currentUserId, isAdmin, allEvents,
+  currentUserId, isAdmin, allEvents, userColor,
 }: EventFormProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -124,6 +125,14 @@ export default function EventForm({
   const availableParents = (allEvents || []).filter(e => e.unionId === effectiveUnionId && e.id !== editEvent?.id && !e.parentEventId);
   const selectedParent = availableParents.find(e => e.id === parentEventId);
   const selectedUnion = ALL_UNIONS.find(u => u.id === effectiveUnionId);
+  
+  // ИСПРАВЛЕНО: приоритет цветов — selectedUnion (для админа) → editEvent (при редактировании) → userColor (для обычного пользователя) → '#000'
+  const unionColor = selectedUnion?.color || editEvent?.unionColor || userColor || '#000';
+
+  console.log('🟡 EventForm userColor prop:', userColor);
+  console.log('🟡 effectiveUnionId:', effectiveUnionId);
+  console.log('🟡 selectedUnion:', selectedUnion);
+  console.log('🟡 unionColor:', unionColor);
 
   useEffect(() => {
     if (editEvent) {
@@ -196,7 +205,13 @@ export default function EventForm({
     if (budgetSpent && parseFloat(budgetSpent) > MAX_BUDGET) { Alert.alert('Ошибка', `Бюджет не должен превышать ${MAX_BUDGET.toLocaleString()} ₽`); return; }
     if (checkConflict()) { Alert.alert('Конфликт', 'На эту дату, время и место уже запланировано мероприятие.'); return; }
 
-    const finalUnionColor = parentEventId && selectedParent ? selectedParent.unionColor : (selectedUnion?.color || editEvent?.unionColor || '#000');
+    // ИСПРАВЛЕНО: используем unionColor вместо selectedUnion?.color || editEvent?.unionColor || '#000'
+    const finalUnionColor = parentEventId && selectedParent ? selectedParent.unionColor : unionColor;
+    
+    console.log('🔴 handleSave finalUnionColor:', finalUnionColor);
+    console.log('🔴 parentEventId:', parentEventId);
+    console.log('🔴 selectedParent?.unionColor:', selectedParent?.unionColor);
+    
     onSave({
       id: editEvent?.id, unionId: effectiveUnionId, unionName: selectedUnion?.name || editEvent?.unionName || '',
       unionColor: finalUnionColor, type, customDescription: type === 'custom' ? customDesc : undefined,

@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string) => {
     const result = await api.login(email, password);
     const userData = result.user;
+    console.log('User data saved:', JSON.stringify(userData));
     await AsyncStorage.setItem('currentUser', JSON.stringify(userData));
     setUser(userData);
   };

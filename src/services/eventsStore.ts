@@ -15,20 +15,25 @@ class EventsStore {
   }
 
   async load(): Promise<Event[]> {
-    try {
-      const serverEvents = await api.getEvents();
-      this.events = serverEvents;
-      this.loaded = true;
-      this.notify();
-      return [...this.events];
-    } catch (e) {
-      console.log('Ошибка загрузки с сервера, используем моки:', e);
+  try {
+    const serverEvents = await api.getEvents();
+    this.events = serverEvents;
+    this.loaded = true;
+    this.notify();
+    return [...this.events];
+  } catch (e) {
+    console.log('Ошибка загрузки с сервера:', e);
+    if (!this.loaded) {
+      console.log('Первая загрузка — используем моки');
       this.events = [...MOCK_EVENTS];
-      this.loaded = true;
-      this.notify();
-      return [...this.events];
+    } else {
+      console.log('Оставляем текущие данные');
     }
+    this.loaded = true;
+    this.notify();
+    return [...this.events];
   }
+}
 
   getAll(): Event[] { return [...this.events]; }
 
